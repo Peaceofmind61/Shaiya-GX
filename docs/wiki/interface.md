@@ -179,7 +179,7 @@ two 16-pixel `mon_*.png` markers matching its element. Hovering a different
 monster shows its unmarked name. Text starts at the projected Y coordinate;
 the markers start three pixels above it with a one-pixel side gap.
 
- The English client's grave-accent key (`0x43cd51`, DirectInput `0x29`) cycles living monsters by increasing distance and wraps. Backspace (`0x43c7a5`, `0x4cb2d0`) restores the previous selection; text editing still receives repeated Backspace events. The native locale-specific Tab variant is not substituted for the existing walk/run binding.
+ The English client's grave-accent key (`0x43cd51`, DirectInput `0x29`) cycles living monsters by increasing distance and wraps. During an attack the chase and swings move to the new target (`0x43cf95` keeps the action state). Backspace (`0x43c7a5`, `0x4cb2d0`) restores the previous selection; text editing still receives repeated Backspace events. The native locale-specific Tab variant is not substituted for the existing walk/run binding.
 
 ## Local chat protection
 
