@@ -372,7 +372,7 @@ shadow captures and the water option in a rendered map.
 
 Player guild captions are
 centred 15px above character names. Player plates use the native standing or
-lowered height, with adjustments for race, creature forms and mounts. The raw guild
+lowered height (lowered once the sit-down clip ends, as in states 5 and 7 at `0x44b877`), with adjustments for race, creature forms and mounts. The raw guild
 name has no added brackets: members use `#E4E4E4`, and the guild master uses
 `#E0AFFA` on the guild caption only. Character-name/GM/faction colours remain
 independent. The confirmed directory master or own-guild role determines the
