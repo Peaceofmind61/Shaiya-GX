@@ -176,7 +176,7 @@ func (s *Session) trapHitsMob(id uint32, def *db.SkillDef) {
 	if !ok {
 		return
 	}
-	AddMobAggro(ch.MapID, id, ch.ID, int64(def.Aggro))
+	s.addHitAggro(ch.MapID, id, int64(def.Aggro))
 	sendNear(ch.MapID, r.Mob.PosX, r.Mob.PosZ, CombatRadius,
 		buildSkillUseResult(opSkillOther, 0, ch.ID, r.Mob.ID, def.SkillID, def.SkillLevel, r.DamageHP, 0, 0), "0x0519 trap damage")
 	if s.resolveMobDamage(&r) {

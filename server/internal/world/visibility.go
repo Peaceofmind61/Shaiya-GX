@@ -37,6 +37,21 @@ func (p *ConnectedPlayer) visibilityPacket() []byte {
 
 func (s *Session) invulnerable() bool { return s.isAdmin && s.gmImmune }
 
+// gmUntargetable reports a GM whom monsters can neither detect nor target
+// (/char on or /attack on).
+func (s *Session) gmUntargetable() bool { return s.isAdmin && (s.gmImmune || s.gmConcealed) }
+
+// addHitAggro records a hit's aggro. A monster can never target an
+// untargetable GM, so that aggro would only make it give up the chase at
+// once, return home and restore full HP, undoing the damage. The GM's hits
+// stay on the monster instead, which simply does not fight back.
+func (s *Session) addHitAggro(mapID uint16, id uint32, amount int64) {
+	if s.char == nil || s.gmUntargetable() {
+		return
+	}
+	AddMobAggro(mapID, id, s.char.ID, amount)
+}
+
 func (s *Session) syncVisibility() {
 	p := s.player
 	if p == nil {
