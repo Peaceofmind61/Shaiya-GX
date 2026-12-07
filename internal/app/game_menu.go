@@ -87,12 +87,21 @@ func (a *App) gameMenuControls(in *platform.Input, w, h int) (platform.Input, bo
 		v.uiLeft = -3
 		a.focusPersonal(personalOptions)
 	}
+	// As over the other windows, a right press on the options window is its
+	// own, but holding it orbits the camera from the next frame on. Open
+	// drop-down lists and key capture keep the whole press.
 	if in.RightPressed || !in.RightDown {
-		v.menuRight = in.RightPressed && in.RightDown && over
+		v.menuRight = in.RightPressed && in.RightDown && over && keyboardCapture
+		if in.RightPressed && in.RightDown && over && !keyboardCapture {
+			v.uiRight, v.uiRightWindow = true, true
+		}
 	}
+	// Without a scrollbar under the pointer the wheel zooms the camera
+	// (0x4397d0); only the open resolution list scrolls.
+	wheelZoom := !keyboardCapture
 	owned := v.uiLeft == -3 || v.menuRight || a.windowDrag.position == &a.gameMenu.Position
 	cameraDrag := in.RightDown && !in.RightPressed && (v.mouselook || v.uiRight && v.uiRightWindow)
-	captured := owned || over && !cameraDrag && (in.Pressed || in.Clicked || in.MouseDown || in.RightPressed || in.RightDown || in.Wheel != 0)
+	captured := owned || over && !cameraDrag && (in.Pressed || in.Clicked || in.MouseDown || in.RightPressed || in.RightDown || in.Wheel != 0 && !wheelZoom)
 	menuInput := *in
 	if !captured && !modal {
 		menuInput.Pressed, menuInput.Clicked, menuInput.MouseDown = false, false, false
@@ -121,7 +130,9 @@ func (a *App) gameMenuControls(in *platform.Input, w, h int) (platform.Input, bo
 	if captured {
 		controls.Pressed, controls.Clicked, controls.MouseDown = false, false, false
 		controls.RightPressed, controls.RightDown, controls.MiddlePressed = false, false, false
-		controls.Wheel = 0
+		if !wheelZoom {
+			controls.Wheel = 0
+		}
 	}
 	if in.Clicked || !in.MouseDown {
 		if v.uiLeft == -3 {
@@ -165,7 +176,9 @@ func (a *App) updateGameMenu(in *platform.Input, w, h int) {
 		a.updateWindowDrag(in, w, h)
 		return
 	}
-	if !a.gameMenu.CharSelect && in.Pressed && in.MouseX >= x+8 && in.MouseX < x+width-30 && in.MouseY >= y+5 && in.MouseY < y+30 {
+	// Like the other native frames, a press anywhere on the window's surface
+	// that no control takes moves it.
+	if in.Pressed && a.gameMenu.FreeAt(in.MouseX, in.MouseY, w, h) {
 		a.windowDrag = windowDrag{position: &a.gameMenu.Position, offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: width, height: height}
 		return
 	}

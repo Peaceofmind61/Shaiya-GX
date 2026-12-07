@@ -620,3 +620,40 @@ func TestStackedWindowBlocksTradeAndWagerDrops(t *testing.T) {
 		})
 	}
 }
+
+// The options window behaves like the other windows: the wheel zooms the
+// camera over it, a held right button orbits the camera, and a press on its
+// surface away from the controls moves it.
+func TestOptionsWindowWheelRightDragAndSurfaceMove(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+	x, y := a.gameMenu.Origin(1024, 768)
+	controls := a.worldControls(&platform.Input{MouseX: x + 20, MouseY: y + 60, Wheel: -120}, 1024, 768)
+	if controls.Wheel != -120 {
+		t.Fatal("wheel over the options window did not zoom the camera", controls.Wheel)
+	}
+	press := a.worldControls(&platform.Input{MouseX: x + 20, MouseY: y + 60, RightPressed: true, RightDown: true}, 1024, 768)
+	if press.RightPressed || press.RightDown || !a.wv.uiRight {
+		t.Fatal("right click on the options window reached the world", press)
+	}
+	held := a.worldControls(&platform.Input{MouseX: x + 20, MouseY: y + 60, RightDown: true}, 1024, 768)
+	if !held.RightDown {
+		t.Fatal("held right button over the options window did not orbit the camera")
+	}
+	a.worldControls(&platform.Input{MouseX: x + 20, MouseY: y + 60}, 1024, 768)
+
+	a.worldControls(&platform.Input{MouseX: x + 20, MouseY: y + 60, Pressed: true, MouseDown: true}, 1024, 768)
+	a.worldControls(&platform.Input{MouseX: x + 70, MouseY: y + 110, MouseDown: true}, 1024, 768)
+	a.worldControls(&platform.Input{MouseX: x + 70, MouseY: y + 110, Clicked: true}, 1024, 768)
+	if nx, ny := a.gameMenu.Origin(1024, 768); nx != x+50 || ny != y+50 {
+		t.Fatal("pressing the options surface did not move the window", nx-x, ny-y)
+	}
+	nx, ny := a.gameMenu.Origin(1024, 768)
+	a.worldControls(&platform.Input{MouseX: nx + 70, MouseY: ny + 96, Pressed: true, MouseDown: true}, 1024, 768)
+	a.worldControls(&platform.Input{MouseX: nx + 200, MouseY: ny + 200, MouseDown: true}, 1024, 768)
+	a.worldControls(&platform.Input{MouseX: nx + 200, MouseY: ny + 200, Clicked: true}, 1024, 768)
+	if mx, my := a.gameMenu.Origin(1024, 768); mx != nx || my != ny {
+		t.Fatal("pressing an options button moved the window")
+	}
+}
