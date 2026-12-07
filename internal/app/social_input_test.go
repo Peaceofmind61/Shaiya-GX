@@ -81,11 +81,21 @@ func TestSocialControlsSendPacketsWithoutDragging(t *testing.T) {
 	click(80, 104)
 	click(245, 475)
 	expect(proto.SocialIDPacket(proto.FriendDelete, 42))
-	a.worldControls(&platform.Input{MouseX: x + 80, MouseY: y + 104, RightPressed: true}, width, height)
-	if a.socialUI.EditingMemo != 42 {
-		t.Fatal("right click did not open the Buddy memo")
+	// The memo icon (0x4eeb49) opens an empty memo box; Enter stores it.
+	a.state.Social.Friends = map[uint32]proto.SocialContact{42: {ID: 42, Name: "Fighter"}}
+	click(258, 114)
+	if a.socialUI.EditingMemo != 42 || a.socialUI.Memo.Text != "" {
+		t.Fatal("the memo icon did not open an empty Buddy memo")
 	}
 	a.worldControls(&platform.Input{Chars: []rune("Buddy memo")}, width, height)
+	if a.socialUI.Name.Text != "" {
+		t.Fatal("memo typing went to the name field")
+	}
+	a.worldControls(&platform.Input{Keys: []platform.Key{platform.KeyEnter}}, width, height)
+	expect(proto.SocialMemoPacket(proto.FriendMemo, 42, "Buddy memo"))
+	if a.socialUI.EditingMemo != 0 {
+		t.Fatal("Enter left the memo box open")
+	}
 
 	click(12, 205) // Block
 	if a.socialUI.EditingMemo != 0 || a.socialUI.Name.Text != "" {
