@@ -120,6 +120,18 @@ func RemoveSocial(charID, target uint32, blocked bool) error {
 	_, err = p.ExecContext(c, query, charID, target)
 	return err
 }
+
+// RemoveFriends ends a friendship on both lists, as accepting it added both.
+func RemoveFriends(a, b uint32) error {
+	p, err := Pool(GameData)
+	if err != nil {
+		return err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	_, err = p.ExecContext(c, `DELETE FROM PS_GameData_FriendChars WHERE CharID=? AND FriendID=? OR CharID=? AND FriendID=?`, a, b, b, a)
+	return err
+}
 func SocialMemo(charID, target uint32, memo string, blocked bool) error {
 	p, err := Pool(GameData)
 	if err != nil {

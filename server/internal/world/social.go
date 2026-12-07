@@ -177,7 +177,13 @@ func (s *Session) handleSocial(op packet.Opcode, p []byte) {
 		if target == 0 {
 			return
 		}
-		if err := db.RemoveSocial(s.char.ID, target, op == 0x220a); err != nil {
+		remove := func() error { return db.RemoveSocial(s.char.ID, target, true) }
+		if op == 0x2205 {
+			// A friendship is mutual: deleting it removes the deleter from the
+			// other character's list too, and an online friend sees it at once.
+			remove = func() error { return db.RemoveFriends(s.char.ID, target) }
+		}
+		if err := remove(); err != nil {
 			s.log.Printf("remove social: %v", err)
 			return
 		}
@@ -185,6 +191,18 @@ func (s *Session) handleSocial(op packet.Opcode, p []byte) {
 		w.U32(target)
 		s.send(w.MustFinish(), "social removal")
 		s.sendSocial()
+		if op == 0x2205 {
+			if other := FindPlayerByID(target); other != nil {
+				w := packet.New(0x2205)
+				w.U32(s.char.ID)
+				if err := other.Send(w.MustFinish(), "friend removal"); err != nil {
+					s.log.Printf("friend removal send: %v", err)
+				}
+				if other.owner != nil {
+					other.owner.socialRefresh.Store(true)
+				}
+			}
+		}
 	case 0x2209:
 		target, err := db.SocialCharacter(name())
 		if err != nil || target.ID == s.char.ID {
