@@ -261,7 +261,7 @@ func (a *App) personalStack() *[stackedWindows]uint8 {
 		// Screen pieces start behind every window, as in Game.exe's list.
 		// The party windows sit behind the minimap there, options behind
 		// the other windows.
-		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, personalRaidGrid, personalParty, personalUnion, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalOptions, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild, personalExchange}
+		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, personalRaidGrid, personalParty, personalUnion, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalOptions, personalExchange, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
 		a.personalOrderSet = true
 	}
 	return &a.personalOrder

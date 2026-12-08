@@ -83,8 +83,9 @@ func (a *App) updateExchangeDrag(in *platform.Input, w, h int) bool {
 	if a.exchangeUI == nil || a.state == nil || !a.state.Exchange.Active || !a.inventory.dragging || !in.Clicked {
 		return false
 	}
-	// Wager and trade are drawn below the stack.
-	if a.fullMapAt(in.MouseX, in.MouseY, w, h) || a.topPersonalAt(in.MouseX, in.MouseY, w, h) >= 0 {
+	// The wager is drawn below the stack; the trade window is part of it, so
+	// only a window in front of it blocks the drop.
+	if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); a.fullMapAt(in.MouseX, in.MouseY, w, h) || top >= 0 && top != personalExchange {
 		return false
 	}
 	x, y := a.exchangeUI.Origin(w, h)
