@@ -412,7 +412,7 @@ var personalSlots = map[int][]int{
 	11: {personalSkills, layerBar0, layerBar1, layerBar2}, // the book and its bars
 	12: {},                                                // updateInspect
 	13: {personalInventory},
-	14: {},                                               // updateDuel, drawn behind the stack
+	14: {personalDuel},                                   // updateDuel
 	15: {personalExchange},                               // updateExchange
 	16: {},                                               // updateShop
 	17: {},                                               // updateQuestTracker

@@ -110,6 +110,7 @@ type worldView struct {
 	approachInteract            bool
 	destination                 render.V3
 	travelEffect                *scene.Effect
+	duelEffect                  *scene.Effect // Duel.EFT at the duel centre
 	firstPerson                 bool
 	extendedCameraZoom          bool
 	mouselook                   bool
@@ -1126,6 +1127,9 @@ func (a *App) drawWorldContents(eye render.V3, underwater bool) {
 	a.drawResolvedEffects()
 	if v.travel && v.travelEffect != nil {
 		v.travelEffect.Draw(s)
+	}
+	if v.duelEffect != nil {
+		v.duelEffect.Draw(s)
 	}
 	if v.effect != nil {
 		v.effect.Draw(s)

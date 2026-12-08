@@ -35,6 +35,15 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 		p.otherConfirm = p.confirm
 		p.otherConfirm.OffY = 210
 	}
+	if p.duel {
+		// The wager is the trade window in duel mode (0x868dd4 == 0xf): no
+		// Confirm step, one OK button under the own wager at (66, 446) and
+		// the partner's OK state at (66, 210) (0x511504, 0x511b0b).
+		p.confirm = Button{Tex: ld.get("ok_button.png"), OffX: 66, OffY: 447, DrawW: 128, DrawH: 32, HitW: 65, HitH: 25, UV: FourRowUV}
+		p.confirm.UV[StateChecked] = p.confirm.UV[StateHover]
+		p.otherConfirm = p.confirm
+		p.otherConfirm.OffY = 210
+	}
 	p.close = nativeClose(ld.get("talk1_close_button.png"), 174, 5)
 	return p, ld.err
 }
@@ -78,31 +87,22 @@ func (p *ExchangePanel) UpdateTrade(in *platform.Input, w, h int) (ready, confir
 func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownName string, ownMoney, otherMoney uint32, ready, otherReady, confirmed, otherConfirmed bool) {
 	x, y := p.Origin(w, h)
 	s.Draw(p.frame, float32(x), float32(y), ExchangeWidth, ExchangeHeight, 0, 0, 200.0/256, 489.0/512, white)
-	if p.duel {
-		f.Draw(s, name, x+45, y+294, white, 120)
-		f.Draw(s, GoldText(ownMoney), x+90, y+179, goldTint(ownMoney), 90)
-		f.Draw(s, GoldText(otherMoney), x+90, y+416, goldTint(otherMoney), 90)
-		if ready {
-			f.Draw(s, Tr(12286), x+72, y+242, white, 64)
-		}
-		if otherReady {
-			f.Draw(s, Tr(12286), x+72, y+448, white, 64)
-		}
-	} else {
-		f.Draw(s, name, x+100-f.Width(name)/2, y+62, white, 160)
-		f.Draw(s, ownName, x+100-f.Width(ownName)/2, y+299, white, 160)
-		f.Draw(s, GoldText(otherMoney), x+90, y+179, goldTint(otherMoney), 90)
-		f.Draw(s, GoldText(ownMoney), x+90, y+416, goldTint(ownMoney), 90)
-		p.otherConfirm.OriginX, p.otherConfirm.OriginY = x, y
-		p.otherConfirm.Toggle, p.otherConfirm.Checked = true, otherReady
-		p.otherConfirm.Draw(s)
+	// Trade and wager alike: the partner on top, the player below (0x511700).
+	f.Draw(s, name, x+100-f.Width(name)/2, y+62, white, 160)
+	f.Draw(s, ownName, x+100-f.Width(ownName)/2, y+299, white, 160)
+	f.Draw(s, GoldText(otherMoney), x+90, y+179, goldTint(otherMoney), 90)
+	f.Draw(s, GoldText(ownMoney), x+90, y+416, goldTint(ownMoney), 90)
+	p.otherConfirm.OriginX, p.otherConfirm.OriginY = x, y
+	p.otherConfirm.Toggle, p.otherConfirm.Checked = true, otherReady
+	p.otherConfirm.Draw(s)
+	p.confirm.Toggle, p.confirm.Checked = true, ready
+	if !p.duel {
 		p.otherDecision.OriginX, p.otherDecision.OriginY = x, y
 		p.otherDecision.Toggle, p.otherDecision.Checked = true, otherConfirmed
 		p.otherDecision.Draw(s)
 		p.decision.OriginX, p.decision.OriginY = x, y
 		p.decision.Toggle, p.decision.Checked = true, confirmed
 		p.decision.Draw(s)
-		p.confirm.Toggle, p.confirm.Checked = true, ready
 	}
 
 	p.confirm.OriginX, p.confirm.OriginY = x, y

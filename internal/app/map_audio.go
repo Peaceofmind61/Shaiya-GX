@@ -194,6 +194,12 @@ func (a *App) updateMapAudio() {
 			}
 			if !a.editorPreview {
 				m.targets = a.mixRiskMusic(m.targets, a.state != nil && a.state.MapID == a.wv.mapID && a.enemyNearby())
+				if track := a.duelMusic(); track != "" {
+					if _, ok := a.arc.Lookup(track); ok {
+						m.targets = slices.DeleteFunc(m.targets, func(t audio.LoopTarget) bool { return t.Music })
+						m.targets = append(m.targets, audio.LoopTarget{File: track, Gain: .72, Music: true})
+					}
+				}
 			}
 		}
 	}

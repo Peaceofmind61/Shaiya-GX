@@ -16,6 +16,7 @@ type duelView struct {
 	inviteUntil, countdownUntil float64
 	quantity                    *exchangeQuantity
 	moneyOpen, cancelSent       bool
+	placed                      bool
 	mutation, slot              uint8
 	deadline                    float64
 }
@@ -37,6 +38,7 @@ func (a *App) confirmedDuel(p []byte) {
 			}
 		}
 	case proto.DuelCountdown:
+		a.startDuelLight()
 		v.countdownUntil = a.clock + 5
 		v.quantity = nil
 		v.moneyOpen = false
@@ -203,12 +205,12 @@ func (a *App) updateDuelDrag(in *platform.Input, w, h int) bool {
 	if a.duelUI == nil || a.state == nil || a.state.Duel.Phase != game.DuelWager || !a.inventory.dragging || !in.Clicked {
 		return false
 	}
-	// Wager and trade are drawn below the stack.
-	if a.fullMapAt(in.MouseX, in.MouseY, w, h) || a.topPersonalAt(in.MouseX, in.MouseY, w, h) >= 0 {
+	// The wager is a stacked window: only a window in front of it blocks.
+	if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); a.fullMapAt(in.MouseX, in.MouseY, w, h) || top >= 0 && top != personalDuel {
 		return false
 	}
 	x, y := a.duelUI.Origin(w, h)
-	slot, hit := ui.ExchangeHit(in.MouseX-x, in.MouseY-y)
+	slot, hit := ui.TradeHit(in.MouseX-x, in.MouseY-y)
 	if !hit {
 		return false
 	}
@@ -282,9 +284,16 @@ func (a *App) updateDuelModal(in *platform.Input) {
 }
 func (a *App) updateDuel(in *platform.Input, w, h int) bool {
 	if a.duelUI == nil || a.state == nil || a.state.Duel.Phase != game.DuelWager {
+		a.duel.placed = false
 		return false
 	}
 	d, v := &a.state.Duel, &a.duel
+	if !v.placed {
+		// The wager is the trade window in duel mode, so it opens the same
+		// way: beside the inventory and in front (0x491506).
+		v.placed = true
+		a.placeWagerBesideInventory(w, h)
+	}
 	confirm, close := a.duelUI.Update(in, w, h)
 	if close || in.CloseOnEscape() {
 		if !v.cancelSent {
@@ -298,7 +307,7 @@ func (a *App) updateDuel(in *platform.Input, w, h int) bool {
 	}
 	x, y := a.duelUI.Origin(w, h)
 	if in.RightPressed {
-		if slot, hit := ui.ExchangeHit(in.MouseX-x, in.MouseY-y); hit && d.Own[slot].Item.Type != 0 {
+		if slot, hit := ui.TradeHit(in.MouseX-x, in.MouseY-y); hit && d.Own[slot].Item.Type != 0 {
 			if !a.duelCanEdit() {
 				return true
 			}
@@ -310,7 +319,7 @@ func (a *App) updateDuel(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if in.Clicked && in.MouseX >= x+87 && in.MouseX < x+182 && in.MouseY >= y+175 && in.MouseY < y+197 && a.exchangeMoney != nil {
+	if in.Clicked && in.MouseX >= x+55 && in.MouseX < x+182 && in.MouseY >= y+412 && in.MouseY < y+434 && a.exchangeMoney != nil {
 		if a.duelCanEdit() {
 			v.moneyOpen = true
 			a.exchangeMoney.Open(w, h, d.OwnMoney)
@@ -340,6 +349,14 @@ func (a *App) drawDuel(w, h int) {
 		seconds := max(0, int(math.Ceil(a.duel.countdownUntil-a.clock)))
 		a.font.Draw(a.sprites, a.msg.Format(12298, map[string]string{"v": fmt.Sprint(seconds)}), w/2-60, 100, white, 160)
 	}
+}
+
+// drawDuelWager draws the wager window in its place in the window stack.
+func (a *App) drawDuelWager(w, h int) {
+	if a.duelUI == nil || a.state == nil {
+		return
+	}
+	d := &a.state.Duel
 	if d.Phase != game.DuelWager {
 		return
 	}
@@ -347,7 +364,11 @@ func (a *App) drawDuel(w, h int) {
 	if e := a.state.Entities[d.Opponent]; e != nil && e.Shape != nil && e.Shape.Name != "" {
 		name = e.Shape.Name
 	}
-	a.duelUI.Draw(a.sprites, a.font, w, h, name, "", d.OwnMoney, d.OtherMoney, d.OwnReady, d.OtherReady, false, false)
+	ownName := ""
+	if a.state.Self.Shape != nil {
+		ownName = a.state.Self.Shape.Name
+	}
+	a.duelUI.Draw(a.sprites, a.font, w, h, name, ownName, d.OwnMoney, d.OtherMoney, d.OwnReady, d.OtherReady, false, false)
 	x, y := a.duelUI.Origin(w, h)
 	for side := 0; side < 2; side++ {
 		for i := 0; i < proto.ExchangeSlots; i++ {
@@ -358,7 +379,7 @@ func (a *App) drawDuel(w, h int) {
 			if it.Type == 0 || it.Count == 0 {
 				continue
 			}
-			cx, cy, _ := ui.ExchangeCell(side, i)
+			cx, cy, _ := ui.TradeCell(side, i)
 			if def := a.itemsItem(it.Type, it.TypeID); def != nil {
 				a.drawItemIcon(def, x+cx, y+cy, 32, white, &proto.InventoryItem{Type: it.Type, TypeID: it.TypeID, Gems: it.Gems})
 			}
@@ -368,4 +389,20 @@ func (a *App) drawDuel(w, h int) {
 			}
 		}
 	}
+}
+
+// placeWagerBesideInventory opens the inventory in front and puts the wager
+// window at its left, or at its right when there is no room (0x491506).
+func (a *App) placeWagerBesideInventory(w, h int) {
+	if a.inventoryUI == nil || a.duelUI == nil {
+		return
+	}
+	a.raisePersonal(personalInventory)
+	a.raisePersonal(personalDuel)
+	ix, iy := a.inventoryUI.Origin(w, h)
+	x := ix - ui.ExchangeWidth
+	if x < 0 && w-(ix+ui.InventoryWidth) > ix {
+		x = ix + ui.InventoryWidth
+	}
+	a.duelUI.Position.Move(x, iy, w, h, ui.ExchangeWidth, ui.ExchangeHeight)
 }

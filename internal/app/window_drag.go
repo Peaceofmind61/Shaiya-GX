@@ -203,6 +203,16 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			}
 			return pointInside(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight), false
 		},
+		personalDuel: func() (bool, bool) {
+			if a.duelUI == nil || a.state.Duel.Phase != game.DuelWager {
+				return false, false
+			}
+			x, y := a.duelUI.Origin(w, h)
+			if startFrame(&a.duelUI.Position, x, y, ui.ExchangeWidth, ui.ExchangeHeight, frameFree(a.duelUI, x, y, func(rx, ry int) bool { _, ok := ui.TradeHit(rx, ry); return ok }, [4]int{55, 412, 127, 22})) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.ExchangeWidth, ui.ExchangeHeight), false
+		},
 		personalExchange: func() (bool, bool) {
 			if a.exchangeUI == nil || !a.state.Exchange.Active {
 				return false, false
@@ -245,15 +255,6 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 		if pointInside(in, x, y, ui.InspectWidth, ui.InspectHeight) {
-			return false
-		}
-	}
-	if a.duelUI != nil && a.state.Duel.Phase == game.DuelWager {
-		x, y := a.duelUI.Origin(w, h)
-		if startFrame(&a.duelUI.Position, x, y, ui.ExchangeWidth, ui.ExchangeHeight, frameFree(a.duelUI, x, y, func(rx, ry int) bool { _, ok := ui.ExchangeHit(rx, ry); return ok })) {
-			return true
-		}
-		if pointInside(in, x, y, ui.ExchangeWidth, ui.ExchangeHeight) {
 			return false
 		}
 	}

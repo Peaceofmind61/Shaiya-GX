@@ -74,10 +74,13 @@ func TestDuelPhasesAgainstRapture(t *testing.T) {
 	}
 	a1.inventory.open = true
 	a1.inventory.bag = key[0]
+	// The first wager frame places the window beside the inventory.
+	a1.worldControls(&platform.Input{}, 1024, 768)
+	a2.worldControls(&platform.Input{}, 1024, 768)
 	ix, iy := a1.inventoryUI.Origin(1024, 768)
 	sx, sy, _, _ := ui.InventoryCell(key[0], key[1])
 	ax, ay := a1.duelUI.Origin(1024, 768)
-	dx, dy, _ := ui.ExchangeCell(0, 0)
+	dx, dy, _ := ui.TradeCell(0, 0)
 	poll := func(app *App, cond func() bool) {
 		t.Helper()
 		deadline := time.Now().Add(8 * time.Second)
@@ -115,7 +118,7 @@ func TestDuelPhasesAgainstRapture(t *testing.T) {
 		app.worldControls(&platform.Input{MouseX: x, MouseY: y, Pressed: true, MouseDown: true}, 1024, 768)
 		app.worldControls(&platform.Input{MouseX: x, MouseY: y, Clicked: true}, 1024, 768)
 	}
-	click(a2, bx+95, by+180)
+	click(a2, bx+95, by+417)
 	if !a2.duel.moneyOpen {
 		t.Fatal("gold dialog missing")
 	}
@@ -125,23 +128,23 @@ func TestDuelPhasesAgainstRapture(t *testing.T) {
 	a1.worldControls(&platform.Input{MouseX: ax + dx + 1, MouseY: ay + dy + 1, RightPressed: true, RightDown: true}, 1024, 768)
 	poll(a1, func() bool { return a1.duel.mutation == 0 && a.Duel.Own[0].Item.Count == 0 })
 	poll(a2, func() bool { return b.Duel.Other[0].Count == 0 })
-	click(a2, bx+95, by+180)
+	click(a2, bx+95, by+417)
 	a2.worldControls(&platform.Input{Chars: []rune{'0'}, Keys: []platform.Key{platform.KeyEnter}}, 1024, 768)
 	poll(a2, func() bool { return a2.duel.mutation == 0 && b.Duel.OwnMoney == 0 })
 	poll(a1, func() bool { return a.Duel.OtherMoney == 0 })
 	if a.Inventory[key] != wager || a.Details.Money != moneyA || b.Details.Money != moneyB {
 		t.Fatal("removed wagers changed inventory or balances")
 	}
-	click(a1, ax+70, ay+215)
+	click(a1, ax+76, ay+457)
 	poll(a1, func() bool { return a1.duel.mutation == 0 && a.Duel.OwnReady })
 	poll(a2, func() bool { return b.Duel.OtherReady })
-	click(a1, ax+70, ay+215)
+	click(a1, ax+76, ay+457)
 	poll(a1, func() bool { return a1.duel.mutation == 0 && !a.Duel.OwnReady })
 	poll(a2, func() bool { return !b.Duel.OtherReady })
-	click(a1, ax+70, ay+215)
+	click(a1, ax+76, ay+457)
 	poll(a1, func() bool { return a1.duel.mutation == 0 && a.Duel.OwnReady })
 	poll(a2, func() bool { return b.Duel.OtherReady })
-	click(a2, bx+70, by+215)
+	click(a2, bx+76, by+457)
 	poll(a1, func() bool { return a.Duel.Phase == game.DuelCounting })
 	poll(a2, func() bool { return b.Duel.Phase == game.DuelCounting })
 	poll(a1, func() bool { return a.Duel.Phase == game.DuelFighting })

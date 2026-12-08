@@ -42,6 +42,7 @@ func (a *App) updateWorldEffects() {
 	a.updateRunEffects()
 	a.updateCastEffects()
 	a.updateTravelEffect(float32(a.frameDT))
+	a.updateDuelLight(float32(a.frameDT))
 	a.updateResolvedEffects()
 	if a.wv.effect != nil {
 		a.wv.effect.Update(float32(a.frameDT))
