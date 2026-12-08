@@ -704,6 +704,9 @@ func (a *App) Interface(name string) (*render.Texture, error) {
 // loadInterfaceTexture uploads artwork for callers that manage its lifetime.
 func (a *App) loadInterfaceTexture(name string) (*render.Texture, error) {
 	b, err := a.arc.ReadFile("interface/" + name)
+	if err != nil && strings.EqualFold(name, "friend_memo.png") {
+		b, err = socialMemoArtwork, nil
+	}
 	var t img.Texture
 	if err == nil {
 		t, err = img.DecodeResource("interface/"+name, b)

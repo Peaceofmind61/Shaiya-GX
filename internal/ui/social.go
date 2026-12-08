@@ -23,6 +23,14 @@ type SocialPanel struct {
 	Focus                                        bool
 	EditingMemo                                  uint32
 	held                                         int
+	// Memo is the note being typed in the box that opens under the pointer
+	// when a row's memo icon is clicked (0x4eeb49). OpenMemo reports the row
+	// whose icon was clicked this frame, or -1.
+	Memo           TextField
+	OpenMemo       int
+	memoIcon       *render.Texture
+	memoX, memoY   int
+	mouseX, mouseY int
 }
 
 func NewSocialPanel(t Textures) (*SocialPanel, error) {
@@ -64,6 +72,7 @@ func NewSocialPanel(t Textures) (*SocialPanel, error) {
 	p.search = makeButton("party_find_button1.png", 184, 46, 122, 22, 0)
 	p.invite = makeButton("party_find_button4.png", 145, 466, 66, 27, 0)
 	p.close = nativeClose(ld.get("talk1_close_button.png"), 307, 8)
+	p.memoIcon = ld.get("friend_memo.png")
 	p.scroll = newPanelScroll(ld.get("scrollbar.png"), 303, 99, 356)
 	return p, ld.err
 }
@@ -93,6 +102,32 @@ func (p *SocialPanel) headerAt(page, x, y int) int {
 	return -1
 }
 
+// socialTextRise converts a native text y to GX's font origin: the native
+// rows put names at +0x70 where GX draws them at 104.
+const socialTextRise = 0x70 - 104
+
+// Native memo icon: 16x16 at (254, 110) on each 23px row (0x4f02e9).
+func socialMemoIconAt(x, y int) int {
+	if x >= 254 && x <= 270 && y >= 110 && y < 110+15*23 {
+		row := (y - 110) / 23
+		if y-110-row*23 <= 16 {
+			return row
+		}
+	}
+	return -1
+}
+
+// StartMemo opens the memo box under the pointer for the contact id, empty
+// and focused, as the original does (0x4eeba2).
+func (p *SocialPanel) StartMemo(id uint32) {
+	p.EditingMemo, p.Memo, p.Focus = id, TextField{Max: 50}, true
+	p.memoX, p.memoY = max(0, p.mouseX-300), p.mouseY
+}
+
+func (p *SocialPanel) memoBoxHit(x, y int) bool {
+	return x >= p.memoX && x < p.memoX+303 && y >= p.memoY-18 && y < p.memoY-5
+}
+
 func socialRowAt(x, y int) int {
 	if x >= 36 && x < 303 && y >= 99 && y < 453 {
 		return (y - 99) / 23
@@ -102,7 +137,7 @@ func socialRowAt(x, y int) int {
 
 // ControlAt uses coordinates relative to the active sheet.
 func (p *SocialPanel) ControlAt(page, x, y int) bool {
-	if socialNameHit(page, x, y) || p.headerAt(page, x, y) >= 0 || socialRowAt(x, y) >= 0 ||
+	if socialNameHit(page, x, y) || p.headerAt(page, x, y) >= 0 || socialRowAt(x, y) >= 0 || page != 3 && socialMemoIconAt(x, y) >= 0 ||
 		x >= p.scroll.x && x < p.scroll.x+scrollbarHitW && y >= p.scroll.y && y < p.scroll.y+p.scroll.height {
 		return true
 	}
@@ -131,28 +166,43 @@ func (p *SocialPanel) Update(in *platform.Input, x, y, page, count, offset int, 
 	scroll = offset
 	p.close.OriginX, p.close.OriginY = x, y
 	closed = p.close.Update(in) || in.CloseOnEscape()
-	if in.Pressed {
-		p.Focus = socialNameHit(page, rx, ry)
-	}
-	if p.Focus {
-		p.Name.Edit(in)
-		if in.HasKey(platform.KeyEnter) {
-			action = 0
-			if p.EditingMemo != 0 {
-				action = 3
+	p.mouseX, p.mouseY = in.MouseX, in.MouseY
+	p.OpenMemo = -1
+	if p.EditingMemo != 0 {
+		// Enter or a click anywhere off the box stores the memo (0x4eea03).
+		p.Memo.Edit(in)
+		if in.HasKey(platform.KeyEnter) || in.Pressed && !p.memoBoxHit(in.MouseX, in.MouseY) {
+			action = 3
+		}
+	} else {
+		if in.Pressed {
+			p.Focus = socialNameHit(page, rx, ry)
+		}
+		if p.Focus {
+			p.Name.Edit(in)
+			if in.HasKey(platform.KeyEnter) {
+				action = 0
 			}
+		}
+	}
+	if in.Pressed && page != 3 {
+		if r := socialMemoIconAt(rx, ry); r >= 0 && offset+r < count {
+			p.OpenMemo = offset + r
 		}
 	}
 	for i, b := range p.buttons(page) {
 		b.OriginX, b.OriginY = x, y
 		b.Disabled = i > 0 && !selected
-		if b.Update(in) {
+		if b.Update(in) && action != 3 {
 			action = i
 		}
 	}
 	hit := socialRowAt(rx, ry)
 	if in.Pressed {
 		p.held = hit
+		if p.OpenMemo >= 0 {
+			p.held = -1
+		}
 	}
 	if in.Clicked && p.held >= 0 {
 		if hit == p.held && offset+hit < count {
@@ -176,7 +226,7 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 	}
 	if page != 3 {
 		shown := p.Name.Text
-		if p.Focus {
+		if p.Focus && p.EditingMemo == 0 {
 			shown += "|"
 		}
 		f.Draw(s, shown, x+69, y+50, white, 160)
@@ -207,7 +257,14 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 		if page == 1 && r.Class < 6 {
 			f.Draw(s, classes[r.Class], x+189, cy, tint, 56)
 		}
-		f.Draw(s, r.Memo, x+250, cy, tint, 25)
+		if p.memoIcon != nil {
+			// Top half: a memo is set; bottom half: none (0x4f02e9, 0x4f03ce).
+			v := float32(.5)
+			if r.Memo != "" {
+				v = 0
+			}
+			s.Draw(p.memoIcon, float32(x+254), float32(y+110+i*23), 16, 16, 0, v, 1, v+.5, white)
+		}
 		if page == 1 {
 			state := "Off"
 			color := [4]float32{1, 0, 0, 1}
@@ -225,4 +282,21 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 	p.close.OriginX, p.close.OriginY = x, y
 	p.close.Draw(s)
 	p.scroll.Draw(s, x, y, count, 15, offset)
+	memoBox := [4]float32{0x1d / 255.0, 0x1f / 255.0, 0x24 / 255.0, 0xcd / 255.0}
+	if p.EditingMemo != 0 {
+		s.Draw(blank, float32(p.memoX), float32(p.memoY-18), 303, 13, 0, 0, 1, 1, memoBox)
+		f.Draw(s, p.Memo.Text+"|", p.memoX+5, p.memoY-11-socialTextRise, white, 293)
+		return
+	}
+	// Hovering a set memo icon shows the memo beside the pointer (0x4f0317).
+	if page == 3 {
+		return
+	}
+	if r := socialMemoIconAt(p.mouseX-x, p.mouseY-y); r >= 0 && offset+r < len(rows) && rows[offset+r].Memo != "" {
+		memo := rows[offset+r].Memo
+		width := len(memo) * 6
+		bx := max(0, p.mouseX-width)
+		s.Draw(blank, float32(bx), float32(p.mouseY-18), float32(width+3), 13, 0, 0, 1, 1, memoBox)
+		f.Draw(s, memo, bx+5, p.mouseY-11-socialTextRise, white, width+3)
+	}
 }

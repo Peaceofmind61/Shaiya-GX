@@ -13,6 +13,7 @@ type socialView struct {
 	selected     uint32
 	inviteSerial uint64
 	pending      bool
+	memoQueued   bool
 	deadline     float64
 }
 
@@ -123,7 +124,18 @@ func (a *App) updateSocial(in *platform.Input, w, h int) bool {
 	if closed {
 		a.guild.open = false
 		a.socialUI.Focus = false
+		a.socialUI.EditingMemo = 0
+		a.social.memoQueued = false
 		return true
+	}
+	if a.socialUI.EditingMemo == 0 {
+		a.social.memoQueued = false
+	}
+	if action == 3 && a.social.pending {
+		a.social.memoQueued = true
+	}
+	if a.social.memoQueued && !a.social.pending && a.socialUI.EditingMemo != 0 {
+		action = 3
 	}
 	if row >= 0 {
 		if page == 3 {
@@ -131,16 +143,6 @@ func (a *App) updateSocial(in *platform.Input, w, h int) bool {
 			a.social.searchName = a.socialSearchRows()[row].Name
 		} else {
 			a.social.selected = rows[row].ID
-		}
-	}
-	if in.RightPressed && page != 3 && in.MouseX >= x+36 && in.MouseX < x+303 && in.MouseY >= y+99 && in.MouseY < y+453 {
-		index := offset + (in.MouseY-y-99)/23
-		if index < len(rows) {
-			r := rows[index]
-			a.social.selected = r.ID
-			a.socialUI.EditingMemo = r.ID
-			a.socialUI.Name = ui.TextField{Text: r.Memo, Max: 50}
-			a.socialUI.Focus = true
 		}
 	}
 	var selected proto.SocialContact
@@ -157,9 +159,10 @@ func (a *App) updateSocial(in *platform.Input, w, h int) bool {
 			if page == 2 {
 				op = proto.BlockMemo
 			}
-			a.sendSocialPacket(proto.SocialMemoPacket(op, a.socialUI.EditingMemo, a.socialUI.Name.Text))
+			a.sendSocialPacket(proto.SocialMemoPacket(op, a.socialUI.EditingMemo, a.socialUI.Memo.Text))
 			a.socialUI.EditingMemo = 0
-			a.socialUI.Name = ui.TextField{Max: 20}
+			a.social.memoQueued = false
+			a.socialUI.Memo = ui.TextField{Max: 50}
 			a.socialUI.Focus = false
 		case page == 3 && action == 0:
 			a.sendSocialPacket(proto.NewWriter(proto.PartySearchRequest).Bytes())
@@ -191,6 +194,11 @@ func (a *App) updateSocial(in *platform.Input, w, h int) bool {
 			}
 			a.sendSocialPacket(proto.SocialIDPacket(op, selected.ID))
 		}
+	}
+	// Clicking a memo icon selects the contact and opens an empty memo box.
+	if open := a.socialUI.OpenMemo; open >= 0 && open < len(rows) && a.socialUI.EditingMemo == 0 && !a.social.memoQueued {
+		a.social.selected = rows[open].ID
+		a.socialUI.StartMemo(rows[open].ID)
 	}
 	return a.socialUI.Focus || panelPointer(in, x, y, ui.GuildWidth, ui.GuildHeight)
 }
