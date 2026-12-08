@@ -23,3 +23,12 @@ func TestExchangeMoneyNumericAndZero(t *testing.T) {
 		t.Fatal("cancel")
 	}
 }
+
+func TestExchangeMoneyInputCapsAtFourBillion(t *testing.T) {
+	m := &ExchangeMoney{}
+	m.Open(800, 600, 0)
+	value, done, cancel := m.Update(&platform.Input{Chars: []rune("9999999999"), Keys: []platform.Key{platform.KeyEnter}})
+	if !done || cancel || value != 4_000_000_000 {
+		t.Fatalf("input limit: %d %v %v", value, done, cancel)
+	}
+}

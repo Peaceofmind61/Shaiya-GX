@@ -28,7 +28,22 @@ later position save therefore cannot overwrite the credit with stale money.
 The active trade is claimed once, so captured duplicate confirmations cannot
 replay even a money-only trade. Disconnect invalidates pending requests.
 Overflow beyond the existing gold cap cancels the exchange rather than silently
-losing currency.
+losing currency. Native exchange result codes distinguish which player lacks
+inventory space or would exceed the gold cap.
+
+GX extends the original exchange packets with a random per-revision token and
+monotonic revision. Both OK and Confirm must include that token and a SHA-256
+fingerprint of the two displayed offers, including participant IDs, gold,
+slots, counts, quality, gems and craft data. The server recomputes the proof
+under the trade lock and rejects absent, malformed, stale, replayed or mismatched
+proofs. Changing an offer or revoking consent rotates the token; previous
+confirmations cannot be reused, even if the offer is changed back. Clients use
+the revision to discard outdated readiness notifications and to recover from
+out-of-order offer updates. A new exchange starts with a fresh token. This is a
+GX protocol extension: update both clients and the server together; legacy
+clients cannot authorize a trade with this server. The checks bind the server's
+commit to each client's stated view; they do not protect a player who approves
+an offer they do not intend to accept, or a compromised client or server.
 
 ### Atomic quest rewards
 

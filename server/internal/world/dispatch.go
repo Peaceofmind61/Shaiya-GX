@@ -189,7 +189,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 		}
 	case packet.ExchangeReady:
 		if len(p) >= 3 {
-			s.handleTradeReady(p[2])
+			s.handleTradeReady(p[2], p[3:])
 		}
 	case packet.ExchangeAdd:
 		if len(p) >= 6 {
@@ -210,7 +210,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 		}
 	case packet.ExchangeConfirm:
 		if len(p) >= 3 {
-			s.handleTradeConfirm(p[2] != 0)
+			s.handleTradeConfirm(p[2] != 0, p[3:])
 		}
 	case packet.CharacterMove:
 		s.handleCharacterMove(p)

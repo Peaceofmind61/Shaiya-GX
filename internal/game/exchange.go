@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"fmt"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 )
@@ -15,12 +16,29 @@ type ExchangeState struct {
 	Answer, EndResult                                  uint8
 	Active                                             bool
 	PartnerID                                          uint32
+	Token                                              [proto.ExchangeTokenSize]byte
+	TokenValid                                         bool
+	Revision                                           uint64
 	Own                                                [proto.ExchangeSlots]ExchangeOwnOffer
 	Other                                              [proto.ExchangeSlots]proto.ExchangeItem
 	OwnMoney, OtherMoney                               uint32
 	OwnReady, OtherReady, OwnConfirmed, OtherConfirmed bool
 	PendingRemove                                      [proto.ExchangeSlots]bool
 	Desync                                             bool
+}
+
+// ExchangeProof covers exactly the offers currently represented on screen.
+func (s *State) ExchangeProof() ([proto.ExchangeProofSize]byte, bool) {
+	x := &s.Exchange
+	if !x.Active || !x.TokenValid || s.SelfID == 0 || x.PartnerID == 0 {
+		return [proto.ExchangeProofSize]byte{}, false
+	}
+	own, other := proto.ExchangeSnapshot{Money: x.OwnMoney}, proto.ExchangeSnapshot{Money: x.OtherMoney}
+	for i := range own.Items {
+		own.Items[i] = x.Own[i].Item
+		other.Items[i] = x.Other[i]
+	}
+	return proto.ExchangeProof(x.Token, s.SelfID, x.PartnerID, own, other), true
 }
 
 // MarkExchangeRemove records only the in-flight request, never the offered item.
@@ -58,6 +76,11 @@ func (s *State) applyExchange(p []byte) error {
 		}
 		inviteSerial, answerSerial, endSerial := x.InviteSerial, x.AnswerSerial, x.EndSerial
 		*x = ExchangeState{Active: true, PartnerID: id, InviteSerial: inviteSerial, AnswerSerial: answerSerial, EndSerial: endSerial}
+		if len(p) == 7+proto.ExchangeRevisionSize {
+			copy(x.Token[:], p[7:7+proto.ExchangeTokenSize])
+			x.Revision = binary.LittleEndian.Uint64(p[7+proto.ExchangeTokenSize:])
+			x.TokenValid = x.Revision != 0
+		}
 	case proto.ExchangeEnd:
 		value, err := proto.DecodeExchangeByte(p)
 		if err != nil {
@@ -72,6 +95,9 @@ func (s *State) applyExchange(p []byte) error {
 		x.OwnReady, x.OtherReady, x.OwnConfirmed, x.OtherConfirmed = false, false, false, false
 		x.PendingRemove = [proto.ExchangeSlots]bool{}
 	case proto.ExchangeReady, proto.ExchangeConfirm:
+		if revision, ok := proto.ExchangeUpdateRevision(p); ok && revision < x.Revision {
+			return nil
+		}
 		v, err := proto.DecodeExchangeUpdate(p)
 		if err != nil {
 			return err
@@ -145,6 +171,52 @@ func (s *State) applyExchange(p []byte) error {
 			x.PendingRemove[slot] = false
 		} else {
 			x.Other[slot] = it
+		}
+	}
+	if op := proto.Op(p); (op == proto.ExchangeReady || op == proto.ExchangeConfirm) && len(p) == 4+proto.ExchangeRevisionSize {
+		revision := binary.LittleEndian.Uint64(p[4+proto.ExchangeTokenSize:])
+		if revision > x.Revision {
+			copy(x.Token[:], p[4:4+proto.ExchangeTokenSize])
+			x.Revision, x.TokenValid = revision, true
+		}
+	}
+	if op := proto.Op(p); op == proto.ExchangeAdd || op == proto.ExchangeRemove || op == proto.ExchangeAddMoney || op == proto.ExchangeAddDest {
+		// GX appends a token to each complete offer update. Legacy/short
+		// updates cannot safely authorize readiness or confirmation.
+		base := 0
+		switch op {
+		case proto.ExchangeAdd:
+			r := proto.NewReader(p)
+			r.U8()
+			r.U8()
+			r.Count()
+			r.U8()
+			base = len(p) - r.Remaining()
+		case proto.ExchangeRemove:
+			base = 4
+		case proto.ExchangeAddMoney:
+			base = 7
+		case proto.ExchangeAddDest:
+			r := proto.NewReader(p)
+			r.U8()
+			r.U8()
+			r.U8()
+			r.Count()
+			r.U16()
+			r.Fixed(6)
+			r.Fixed(21)
+			base = len(p) - r.Remaining()
+		}
+		if len(p) == base+proto.ExchangeRevisionSize {
+			revision := binary.LittleEndian.Uint64(p[base+proto.ExchangeTokenSize:])
+			if revision > x.Revision {
+				copy(x.Token[:], p[base:base+proto.ExchangeTokenSize])
+				x.Revision, x.TokenValid = revision, true
+			} else if revision == 0 {
+				x.TokenValid = false
+			}
+		} else {
+			x.TokenValid = false
 		}
 	}
 	return nil

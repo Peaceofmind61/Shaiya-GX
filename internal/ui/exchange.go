@@ -27,9 +27,11 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 	if !p.duel {
 		p.decision = p.confirm
 		p.decision.OffX, p.decision.OffY = 108, 447
+		p.decision.UV[StateChecked] = p.decision.UV[StateHover]
 		p.otherDecision = p.decision
 		p.otherDecision.OffY = 210
 		p.confirm = Button{Tex: ld.get("ok_button.png"), OffX: 26, OffY: 447, DrawW: 128, DrawH: 32, HitW: 65, HitH: 25, UV: FourRowUV}
+		p.confirm.UV[StateChecked] = p.confirm.UV[StateHover]
 		p.otherConfirm = p.confirm
 		p.otherConfirm.OffY = 210
 	}

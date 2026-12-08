@@ -21,6 +21,9 @@ func TestTradeButtonsHaveSeparateActions(t *testing.T) {
 			t.Fatalf("button %d: %v %v %v", tc.x, ready, confirm, close)
 		}
 	}
+	if p.confirm.UV[StateChecked] != p.confirm.UV[StateHover] || p.decision.UV[StateChecked] != p.decision.UV[StateHover] {
+		t.Fatal("selected button does not use illuminated state")
+	}
 	if p.confirm.OffX != p.otherConfirm.OffX || p.decision.OffX != p.otherDecision.OffX || p.confirm.OffX+p.confirm.HitW >= p.decision.OffX {
 		t.Fatal("buttons not paired or overlap")
 	}

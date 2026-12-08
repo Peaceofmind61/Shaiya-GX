@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/packet"
 )
@@ -23,11 +24,16 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	a, seenA := selectProtocolCharacter(t, idA, uidA)
 	b, seenB := selectProtocolCharacter(t, idB, uidB)
 	le := func(v uint32) []byte { return binary.LittleEndian.AppendUint32(nil, v) }
+	var token [proto.ExchangeTokenSize]byte
 	request := func() {
 		a.write(msg(packet.ExchangeRequest, le(idB)...))
 		b.until(packet.ExchangeRequest, seenB)
 		b.write(msg(packet.ExchangeAnswer, 0))
-		a.until(packet.ExchangeStart, seenA)
+		start := a.until(packet.ExchangeStart, seenA)
+		if len(start) != 7+proto.ExchangeRevisionSize {
+			t.Fatalf("secure exchange start: %x", start)
+		}
+		copy(token[:], start[7:7+proto.ExchangeTokenSize])
 		b.until(packet.ExchangeStart, seenB)
 	}
 	request()
@@ -40,10 +46,10 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	a.until(packet.ExchangeAdd, seenA)
 	b.until(packet.ExchangeAddDest, seenB)
 	a.write(msg(packet.ExchangeRemove, 0))
-	if p := a.until(packet.ExchangeRemove, seenA); len(p) != 4 || p[2] != 1 || p[3] != 0 {
+	if p := a.until(packet.ExchangeRemove, seenA); len(p) != 4+proto.ExchangeRevisionSize || p[2] != 1 || p[3] != 0 {
 		t.Fatalf("own removal: %x", p)
 	}
-	if p := b.until(packet.ExchangeRemove, seenB); len(p) != 4 || p[2] != 2 || p[3] != 0 {
+	if p := b.until(packet.ExchangeRemove, seenB); len(p) != 4+proto.ExchangeRevisionSize || p[2] != 2 || p[3] != 0 {
 		t.Fatalf("peer removal: %x", p)
 	}
 	add = packet.New(packet.ExchangeAdd)
@@ -55,17 +61,55 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	a.until(packet.ExchangeAdd, seenA)
 	b.until(packet.ExchangeAddDest, seenB)
 	a.write(msg(packet.ExchangeAddMoney, le(100)...))
-	a.until(packet.ExchangeAddMoney, seenA)
+	previous := a.until(packet.ExchangeAddMoney, seenA)
+	copy(token[:], previous[len(previous)-proto.ExchangeRevisionSize:len(previous)-8])
+	offerA := proto.ExchangeSnapshot{Money: 100}
+	offerA.Items[1] = proto.ExchangeItem{Type: 25, TypeID: 4, Count: 7}
+	staleProof := proto.ExchangeProof(token, idA, idB, offerA, proto.ExchangeSnapshot{})
 	b.until(packet.ExchangeAddMoney, seenB)
 	b.write(msg(packet.ExchangeAddMoney, le(30)...))
 	b.until(packet.ExchangeAddMoney, seenB)
-	a.until(packet.ExchangeAddMoney, seenA)
-	a.write(msg(packet.ExchangeReady, 0))
-	b.write(msg(packet.ExchangeReady, 0))
+	updated := a.until(packet.ExchangeAddMoney, seenA)
+	copy(token[:], updated[len(updated)-proto.ExchangeRevisionSize:len(updated)-8])
+	offerB := proto.ExchangeSnapshot{Money: 30}
+	proof := proto.ExchangeProof(token, idA, idB, offerA, offerB)
+	// B confirms the changed offer first. A's previously captured OK and
+	// Confirm arrive later and must not authorize the new terms.
+	b.write(proto.ExchangeReadyProofPacket(0, proof))
+	b.write(proto.ExchangeConfirmProofPacket(true, proof))
+	b.write(msg(packet.Ping))
+	b.until(packet.Ping, seenB)
+	a.write(proto.ExchangeReadyProofPacket(0, staleProof))
+	a.write(proto.ExchangeConfirmProofPacket(true, staleProof))
+	a.write(msg(packet.Ping))
+	a.until(packet.Ping, seenA)
+	if seenA[packet.ExchangeEnd] != 0 {
+		t.Fatal("stale confirmation committed changed offer")
+	}
+	for _, id := range []uint32{idA, idB} {
+		ch, err := db.CharacterByID(id)
+		if err != nil || ch.Money != 1000 {
+			t.Fatalf("stale proof changed balance id=%d: %+v %v", id, ch, err)
+		}
+	}
+	// Revoke B's confirmation and obtain its new revision, then confirm
+	// simultaneously with two independently ready participants.
+	b.write(proto.ExchangeConfirmPacket(false))
+	for {
+		revoked := b.until(packet.ExchangeConfirm, seenB)
+		if len(revoked) == 4+proto.ExchangeRevisionSize && revoked[2] == 3 && revoked[3] == 0 {
+			copy(token[:], revoked[4:4+proto.ExchangeTokenSize])
+			break
+		}
+	}
+	proof = proto.ExchangeProof(token, idA, idB, offerA, offerB)
+	a.write(proto.ExchangeReadyProofPacket(0, proof))
+	a.write(msg(packet.Ping))
+	a.until(packet.Ping, seenA)
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); a.write(msg(packet.ExchangeConfirm, 1)) }()
-	go func() { defer wg.Done(); b.write(msg(packet.ExchangeConfirm, 1)) }()
+	go func() { defer wg.Done(); a.write(proto.ExchangeConfirmProofPacket(true, proof)) }()
+	go func() { defer wg.Done(); b.write(proto.ExchangeConfirmProofPacket(true, proof)) }()
 	wg.Wait()
 	if result := a.until(packet.ExchangeEnd, seenA); result[2] != 0 {
 		t.Fatalf("exchange failed: %x", result)
@@ -99,8 +143,8 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	}
 	check()
 	b.until(packet.ExchangeEnd, seenB)
-	a.write(msg(packet.ExchangeConfirm, 1))
-	b.write(msg(packet.ExchangeConfirm, 1))
+	a.write(proto.ExchangeConfirmProofPacket(true, proof))
+	b.write(proto.ExchangeConfirmProofPacket(true, proof))
 	a.write(msg(packet.Ping))
 	a.until(packet.Ping, seenA)
 	b.write(msg(packet.Ping))

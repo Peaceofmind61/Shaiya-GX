@@ -106,7 +106,10 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		v.endSerial = x.EndSerial
 		v.pending = false
 		if x.EndSerial > 0 {
-			if x.EndResult == 3 {
+			if x.EndResult >= 4 && x.EndResult <= 7 {
+				ids := [...]int{241, 242, 468, 469}
+				a.systemMessage(3, ids[x.EndResult-4], nil)
+			} else if x.EndResult == 3 {
 				a.systemMessage(3, 240, nil)
 			} else if x.EndResult == 0 {
 				if a.msg.Get(211) != "" {
@@ -172,7 +175,16 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 			if desired {
 				value = 0
 			}
-			if err := a.world.Send(proto.ExchangeReadyPacket(value)); err != nil {
+			packet := proto.ExchangeReadyPacket(value)
+			if desired {
+				proof, ok := a.state.ExchangeProof()
+				if !ok {
+					a.questMessageID(12409)
+					return true
+				}
+				packet = proto.ExchangeReadyProofPacket(value, proof)
+			}
+			if err := a.world.Send(packet); err != nil {
 				a.backToLoginID(12066)
 				return true
 			}
@@ -181,7 +193,16 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		}
 		if confirmClick && (x.OwnConfirmed || x.OwnReady) {
 			desired := !x.OwnConfirmed
-			if err := a.world.Send(proto.ExchangeConfirmPacket(desired)); err != nil {
+			packet := proto.ExchangeConfirmPacket(desired)
+			if desired {
+				proof, ok := a.state.ExchangeProof()
+				if !ok {
+					a.questMessageID(12409)
+					return true
+				}
+				packet = proto.ExchangeConfirmProofPacket(desired, proof)
+			}
+			if err := a.world.Send(packet); err != nil {
 				a.backToLoginID(12067)
 				return true
 			}

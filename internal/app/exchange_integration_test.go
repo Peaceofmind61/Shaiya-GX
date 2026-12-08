@@ -148,6 +148,20 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	if a.Exchange.OwnConfirmed || b.Exchange.OtherConfirmed {
 		t.Fatal("OK also confirmed the trade")
 	}
+	readyRevision := a.Exchange.Revision
+	click(a1, 30)
+	waitA(func() bool { return !a.Exchange.OwnReady && a.Exchange.Revision > readyRevision })
+	waitB(func() bool { return !b.Exchange.OtherReady && b.Exchange.Revision > readyRevision })
+	click(a1, 30)
+	waitA(func() bool { return a.Exchange.OwnReady })
+	waitB(func() bool { return b.Exchange.OtherReady })
+	click(a1, 112)
+	waitA(func() bool { return a.Exchange.OwnConfirmed })
+	waitB(func() bool { return b.Exchange.OtherConfirmed })
+	oldRevision := a.Exchange.Revision
+	click(a1, 112)
+	waitA(func() bool { return !a.Exchange.OwnConfirmed && a.Exchange.Revision > oldRevision })
+	waitB(func() bool { return !b.Exchange.OtherConfirmed && b.Exchange.Revision > oldRevision })
 	click(a1, 112)
 	waitA(func() bool { return a.Exchange.OwnConfirmed })
 	waitB(func() bool { return b.Exchange.OtherConfirmed })
@@ -218,14 +232,34 @@ func TestExchangeDeclineEditAndCancelAgainstRapture(t *testing.T) {
 	sendB(proto.ExchangeAddPacket(keyB[0], keyB[1], 1, 0))
 	waitB(func() bool { return b.Exchange.Own[0].Item.Count == 1 })
 	waitA(func() bool { return a.Exchange.Other[0].Count == 1 })
+	a1.syncExchangePlacement(1024, 768)
 	x, y := a1.exchangeUI.Origin(1024, 768)
 	cx, cy, _ := ui.TradeCell(0, 0)
 	a1.worldControls(&platform.Input{MouseX: x + cx + 1, MouseY: y + cy + 1, RightPressed: true, RightDown: true}, 1024, 768)
-	if a1.exchange.mutation != 0 || a.Exchange.Own[0].Item.Count != 1 || !a.Exchange.Active {
-		t.Fatal("unsafe removal was not blocked")
+	if a1.exchange.mutation != 2 {
+		t.Fatal("own removal was not sent")
 	}
-	sendA(proto.ExchangeReadyPacket(0))
-	sendA(proto.ExchangeConfirmPacket(true))
+	deadline := time.Now().Add(8 * time.Second)
+	for a1.exchange.mutation != 0 {
+		a1.pumpWorld()
+		if time.Now().After(deadline) {
+			t.Fatal("own removal timed out")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if a.Exchange.Own[0].Item.Count != 0 || a.Exchange.Other[0].Count != 1 {
+		t.Fatal("removal changed the wrong side")
+	}
+	waitB(func() bool { return b.Exchange.Other[0].Count == 0 })
+	sendA(proto.ExchangeAddPacket(keyA[0], keyA[1], 1, 0))
+	waitA(func() bool { return a.Exchange.Own[0].Item.Count == 1 })
+	waitB(func() bool { return b.Exchange.Other[0].Count == 1 })
+	proof, ok := a.ExchangeProof()
+	if !ok {
+		t.Fatal("missing exchange proof")
+	}
+	sendA(proto.ExchangeReadyProofPacket(0, proof))
+	sendA(proto.ExchangeConfirmProofPacket(true, proof))
 	waitA(func() bool { return a.Exchange.OwnReady && a.Exchange.OwnConfirmed })
 	waitB(func() bool { return b.Exchange.OtherReady && b.Exchange.OtherConfirmed })
 	sendB(proto.ExchangeMoneyPacket(1))

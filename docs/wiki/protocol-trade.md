@@ -2,6 +2,8 @@
 
 > Generated from Go source by the local server reference tool.
 
+GX secure exchange appends a revision and random token to trade updates and requires an offer proof for OK and Confirm. Both participants and the server must run compatible versions; see [the persistence audit](../../server/docs/persistence-audit.md#atomic-player-exchanges) for validation and replay behavior.
+
 [Game packets](game-packets.md) · [All opcodes](server-opcodes.md) · [Wire conventions](server-protocol.md) · [Server architecture](server-architecture.md)
 
 Client codecs operate on opcode + body; server packet.Writer emits length + opcode + body. Excerpts preserve the respective construction API. Go wire methods specify widths, not host struct alignment. `Count` is special: see the stack-width compatibility rules. Loops, conditions, helper calls and fixed string sizes are significant; do not flatten them into a single fixed-size struct.

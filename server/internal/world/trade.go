@@ -1,9 +1,13 @@
 package world
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/binary"
 	"fmt"
 	"sync"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/logx"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/packet"
@@ -30,10 +34,12 @@ type tradeOffer struct {
 }
 
 type tradeSession struct {
-	mu     sync.Mutex
-	a, b   uint32
-	offerA tradeOffer
-	offerB tradeOffer
+	mu       sync.Mutex
+	a, b     uint32
+	offerA   tradeOffer
+	offerB   tradeOffer
+	token    [proto.ExchangeTokenSize]byte
+	revision uint64
 }
 
 func (t *tradeSession) offer(id uint32) *tradeOffer {
@@ -62,6 +68,34 @@ var (
 	tradeRequests = map[uint32]uint32{} // requester -> target
 	tradeSessions = map[uint32]*tradeSession{}
 )
+
+func tradeWithToken(frame []byte, token [proto.ExchangeTokenSize]byte, revision uint64) []byte {
+	frame = append(frame, token[:]...)
+	frame = binary.LittleEndian.AppendUint64(frame, revision)
+	binary.LittleEndian.PutUint16(frame[:2], uint16(len(frame)))
+	return frame
+}
+
+// proof and validProof are called with t.mu held, binding the check and state update.
+func (t *tradeSession) proof() [proto.ExchangeProofSize]byte {
+	snapshot := func(o *tradeOffer) proto.ExchangeSnapshot {
+		result := proto.ExchangeSnapshot{Money: o.money}
+		for i, it := range o.items {
+			if it != nil {
+				result.Items[i] = proto.ExchangeItem{Type: it.Item.Type, TypeID: it.Item.TypeID, Count: it.Count, Quality: it.Item.Quality, Gems: it.Item.Gems, Craft: it.Item.CraftName}
+			}
+		}
+		return result
+	}
+	return proto.ExchangeProof(t.token, t.a, t.b, snapshot(&t.offerA), snapshot(&t.offerB))
+}
+func (t *tradeSession) validProof(proof []byte) bool {
+	if len(proof) != proto.ExchangeProofSize {
+		return false
+	}
+	expected := t.proof()
+	return subtle.ConstantTimeCompare(proof, expected[:]) == 1
+}
 
 func tradeFor(id uint32) *tradeSession {
 	tradeMu.Lock()
@@ -108,14 +142,14 @@ func sendTradeCancel(p *ConnectedPlayer) {
 	p.Send(tradePacket(packet.ExchangeEnd, 1), "0x0A04 exchange end (canceled)")
 }
 
-func broadcastUnready(players ...*ConnectedPlayer) {
+func broadcastUnready(token [proto.ExchangeTokenSize]byte, revision uint64, players ...*ConnectedPlayer) {
 	for _, p := range players {
 		if p == nil {
 			continue
 		}
-		p.Send(buildTradeReady(3, true), "0x0A05 exchange offer changed")
-		p.Send(buildTradeConfirm(1, false), "0x0A0A exchange unconfirm 1")
-		p.Send(buildTradeConfirm(2, false), "0x0A0A exchange unconfirm 2")
+		p.Send(tradeWithToken(buildTradeReady(3, true), token, revision), "0x0A05 exchange offer changed")
+		p.Send(tradeWithToken(buildTradeConfirm(1, false), token, revision), "0x0A0A exchange unconfirm 1")
+		p.Send(tradeWithToken(buildTradeConfirm(2, false), token, revision), "0x0A0A exchange unconfirm 2")
 	}
 }
 
@@ -142,10 +176,12 @@ func tradeCancelForDisconnect(id uint32, log *logx.Logger) {
 	}
 }
 
-func buildTradeStart(partner uint32) []byte {
+func buildTradeStart(partner uint32, token [proto.ExchangeTokenSize]byte, revision uint64) []byte {
 	w := packet.New(packet.ExchangeStart)
 	w.U32(partner)
 	w.U8(0)
+	w.Bytes(token[:])
+	w.U64(revision)
 	return w.MustFinish()
 }
 
@@ -180,20 +216,28 @@ func startTrade(a, b *ConnectedPlayer) {
 		a.Send(tradePacket(packet.ExchangeAnswer, 1), "0x0A02 exchange out of range")
 		return
 	}
-	t := &tradeSession{a: a.CharacterID, b: b.CharacterID}
+	t := &tradeSession{a: a.CharacterID, b: b.CharacterID, revision: 1}
+	if _, err := rand.Read(t.token[:]); err != nil {
+		a.Send(tradePacket(packet.ExchangeAnswer, 1), "exchange secure token unavailable")
+		return
+	}
+	initialToken := t.token
 	tradeMu.Lock()
 	if tradeSessions[t.a] != nil || tradeSessions[t.b] != nil ||
 		FindPlayerByID(t.a) != a || FindPlayerByID(t.b) != b {
 		tradeMu.Unlock()
 		return
 	}
+	// Publish both start packets before either participant can mutate this pair.
+	t.mu.Lock()
 	tradeSessions[t.a], tradeSessions[t.b] = t, t
 	tradeMu.Unlock()
 	accepted := tradePacket(packet.ExchangeAnswer, 0)
 	a.Send(accepted, "0x0A02 exchange accepted")
 	b.Send(accepted, "0x0A02 exchange accepted")
-	a.Send(buildTradeStart(b.CharacterID), "0x0A03 exchange start")
-	b.Send(buildTradeStart(a.CharacterID), "0x0A03 exchange start")
+	a.Send(buildTradeStart(b.CharacterID, initialToken, 1), "0x0A03 exchange start")
+	b.Send(buildTradeStart(a.CharacterID, initialToken, 1), "0x0A03 exchange start")
+	t.mu.Unlock()
 }
 
 // handleTradeRequest (0x0A01): target character id. Two crossing requests
@@ -296,23 +340,34 @@ func buildTradeAddDest(slot uint8, o *offeredItem) []byte {
 
 // mutateOffer applies fn to this player's offer, unreadies both sides and
 // returns the partner (nil if offline).
-func (s *Session) mutateOffer(fn func(*tradeOffer)) (*tradeSession, *ConnectedPlayer, bool) {
+func (s *Session) mutateOffer(fn func(*tradeOffer)) (*tradeSession, *ConnectedPlayer, [proto.ExchangeTokenSize]byte, uint64, bool) {
+	var token [proto.ExchangeTokenSize]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return nil, nil, token, 0, false
+	}
 	me := s.player
 	if me == nil {
-		return nil, nil, false
+		return nil, nil, token, 0, false
 	}
 	t := tradeFor(me.CharacterID)
 	if t == nil {
-		return nil, nil, false
+		return nil, nil, token, 0, false
 	}
 	t.mu.Lock()
+	if t.revision == ^uint64(0) {
+		t.mu.Unlock()
+		return nil, nil, token, 0, false
+	}
 	t.unready()
 	fn(t.offer(me.CharacterID))
+	t.token = token
+	t.revision++
+	revision := t.revision
 	partnerID := t.partner(me.CharacterID)
 	t.mu.Unlock()
 	partner := FindPlayerByID(partnerID)
-	broadcastUnready(me, partner)
-	return t, partner, true
+	broadcastUnready(token, revision, me, partner)
+	return t, partner, token, revision, true
 }
 
 // handleTradeAdd (0x0A06): bag, slot, count, trade slot.
@@ -331,17 +386,24 @@ func (s *Session) handleTradeAdd(bag, slot uint8, count uint16, dest uint8) {
 		return
 	}
 	if t := tradeFor(s.char.ID); t != nil {
+		t.mu.Lock()
+		duplicate := false
 		if off := t.offer(s.char.ID); off != nil {
 			for _, x := range off.items {
 				if x != nil && x.Item.UID == it.UID {
-					return
+					duplicate = true
+					break
 				}
 			}
+		}
+		t.mu.Unlock()
+		if duplicate {
+			return
 		}
 	}
 	n := count
 	o := &offeredItem{Item: it, Count: n}
-	_, partner, ok := s.mutateOffer(func(off *tradeOffer) { off.items[dest] = o })
+	_, partner, token, revision, ok := s.mutateOffer(func(off *tradeOffer) { off.items[dest] = o })
 	if !ok {
 		return
 	}
@@ -350,9 +412,9 @@ func (s *Session) handleTradeAdd(bag, slot uint8, count uint16, dest uint8) {
 	w.U8(slot)
 	w.Count(n)
 	w.U8(dest)
-	s.send(w.MustFinish(), "0x0A06 exchange add (self)")
+	s.send(tradeWithToken(w.MustFinish(), token, revision), "0x0A06 exchange add (self)")
 	if partner != nil {
-		partner.Send(buildTradeAddDest(dest, o), "0x0A09 exchange add dest")
+		partner.Send(tradeWithToken(buildTradeAddDest(dest, o), token, revision), "0x0A09 exchange add dest")
 	}
 }
 
@@ -360,13 +422,13 @@ func (s *Session) handleTradeRemove(dest uint8) {
 	if dest >= tradeSlots {
 		return
 	}
-	_, partner, ok := s.mutateOffer(func(off *tradeOffer) { off.items[dest] = nil })
+	_, partner, token, revision, ok := s.mutateOffer(func(off *tradeOffer) { off.items[dest] = nil })
 	if !ok {
 		return
 	}
-	s.send(tradePacket(packet.ExchangeRemove, 1, dest), "0x0A07 exchange remove (self)")
+	s.send(tradeWithToken(tradePacket(packet.ExchangeRemove, 1, dest), token, revision), "0x0A07 exchange remove (self)")
 	if partner != nil {
-		partner.Send(tradePacket(packet.ExchangeRemove, 2, dest), "0x0A07 exchange remove (partner)")
+		partner.Send(tradeWithToken(tradePacket(packet.ExchangeRemove, 2, dest), token, revision), "0x0A07 exchange remove (partner)")
 	}
 }
 
@@ -382,18 +444,18 @@ func (s *Session) handleTradeMoney(requested uint32) {
 		return
 	}
 	offered := min(requested, s.char.Money)
-	_, partner, ok := s.mutateOffer(func(off *tradeOffer) { off.money = offered })
+	_, partner, token, revision, ok := s.mutateOffer(func(off *tradeOffer) { off.money = offered })
 	if !ok {
 		return
 	}
-	s.send(buildTradeMoney(1, offered), "0x0A08 exchange add money (self)")
+	s.send(tradeWithToken(buildTradeMoney(1, offered), token, revision), "0x0A08 exchange add money (self)")
 	if partner != nil {
-		partner.Send(buildTradeMoney(2, offered), "0x0A08 exchange add money (partner)")
+		partner.Send(tradeWithToken(buildTradeMoney(2, offered), token, revision), "0x0A08 exchange add money (partner)")
 	}
 }
 
 // handleTradeReady (0x0A05): 0 ready, 1 unready, 2+ cancel.
-func (s *Session) handleTradeReady(v uint8) {
+func (s *Session) handleTradeReady(v uint8, proof []byte) {
 	me := s.player
 	if me == nil {
 		return
@@ -414,23 +476,59 @@ func (s *Session) handleTradeReady(v uint8) {
 		}
 		return
 	}
-	t.mu.Lock()
-	t.offer(me.CharacterID).ready = v == 0
-	clearConfirm := v == 1 && (t.offerA.confirmed || t.offerB.confirmed)
 	if v == 1 {
-		t.offerA.confirmed, t.offerB.confirmed = false, false
-	}
-	done := t.offerA.ready && t.offerB.ready && t.offerA.confirmed && t.offerB.confirmed
-	t.mu.Unlock()
-	s.send(buildTradeReady(1, v == 1), "0x0A05 exchange ready (self)")
-	if partner != nil {
-		partner.Send(buildTradeReady(2, v == 1), "0x0A05 exchange ready (partner)")
-	}
-	if clearConfirm {
-		me.Send(buildTradeConfirm(3, false), "0x0A0A exchange confirmations cleared")
-		if partner != nil {
-			partner.Send(buildTradeConfirm(3, false), "0x0A0A exchange confirmations cleared")
+		var token [proto.ExchangeTokenSize]byte
+		if _, err := rand.Read(token[:]); err != nil {
+			if endTrade(t) {
+				sendTradeCancel(me)
+				if partner != nil {
+					sendTradeCancel(partner)
+				}
+			}
+			return
 		}
+		t.mu.Lock()
+		if t.revision == ^uint64(0) {
+			t.mu.Unlock()
+			if endTrade(t) {
+				sendTradeCancel(me)
+				if partner != nil {
+					sendTradeCancel(partner)
+				}
+			}
+			return
+		}
+		t.unready()
+		t.token = token
+		t.revision++
+		revision := t.revision
+		t.mu.Unlock()
+		frame := tradeWithToken(buildTradeReady(3, true), token, revision)
+		me.Send(frame, "exchange readiness revoked")
+		if partner != nil {
+			partner.Send(frame, "exchange readiness revoked")
+		}
+		me.Send(tradeWithToken(buildTradeConfirm(3, false), token, revision), "exchange confirmations cleared")
+		if partner != nil {
+			partner.Send(tradeWithToken(buildTradeConfirm(3, false), token, revision), "exchange confirmations cleared")
+		}
+		return
+	}
+	t.mu.Lock()
+	if !t.validProof(proof) {
+		ready := t.offer(me.CharacterID).ready
+		token, revision := t.token, t.revision
+		t.mu.Unlock()
+		s.send(tradeWithToken(buildTradeReady(1, !ready), token, revision), "exchange rejected stale readiness")
+		return
+	}
+	t.offer(me.CharacterID).ready = true
+	done := t.offerA.ready && t.offerB.ready && t.offerA.confirmed && t.offerB.confirmed
+	token, revision := t.token, t.revision
+	t.mu.Unlock()
+	s.send(tradeWithToken(buildTradeReady(1, false), token, revision), "0x0A05 exchange ready (self)")
+	if partner != nil {
+		partner.Send(tradeWithToken(buildTradeReady(2, false), token, revision), "0x0A05 exchange ready (partner)")
 	}
 	if done && partner != nil {
 		queueTradeCommit(t)
@@ -438,7 +536,7 @@ func (s *Session) handleTradeReady(v uint8) {
 }
 
 // handleTradeConfirm (0x0A0A): confirmed flag.
-func (s *Session) handleTradeConfirm(confirmed bool) {
+func (s *Session) handleTradeConfirm(confirmed bool, proof []byte) {
 	me := s.player
 	if me == nil {
 		return
@@ -448,16 +546,58 @@ func (s *Session) handleTradeConfirm(confirmed bool) {
 		return
 	}
 	partner := FindPlayerByID(t.partner(me.CharacterID))
+	if !confirmed {
+		var token [proto.ExchangeTokenSize]byte
+		if _, err := rand.Read(token[:]); err != nil {
+			if endTrade(t) {
+				sendTradeCancel(me)
+				if partner != nil {
+					sendTradeCancel(partner)
+				}
+			}
+			return
+		}
+		t.mu.Lock()
+		if t.revision == ^uint64(0) {
+			t.mu.Unlock()
+			if endTrade(t) {
+				sendTradeCancel(me)
+				if partner != nil {
+					sendTradeCancel(partner)
+				}
+			}
+			return
+		}
+		t.offerA.confirmed, t.offerB.confirmed = false, false
+		t.token = token
+		t.revision++
+		revision := t.revision
+		t.mu.Unlock()
+		frame := tradeWithToken(buildTradeConfirm(3, false), token, revision)
+		me.Send(frame, "exchange confirmation revoked")
+		if partner != nil {
+			partner.Send(frame, "exchange confirmation revoked")
+		}
+		return
+	}
 	t.mu.Lock()
+	if confirmed && !t.validProof(proof) {
+		current := t.offer(me.CharacterID).confirmed
+		token, revision := t.token, t.revision
+		t.mu.Unlock()
+		s.send(tradeWithToken(buildTradeConfirm(1, current), token, revision), "exchange rejected stale confirmation")
+		return
+	}
 	if confirmed && !t.offer(me.CharacterID).ready {
 		confirmed = false
 	}
 	t.offer(me.CharacterID).confirmed = confirmed
 	done := t.offerA.ready && t.offerB.ready && t.offerA.confirmed && t.offerB.confirmed
+	token, revision := t.token, t.revision
 	t.mu.Unlock()
-	s.send(buildTradeConfirm(1, confirmed), "0x0A0A exchange confirm (self)")
+	s.send(tradeWithToken(buildTradeConfirm(1, confirmed), token, revision), "0x0A0A exchange confirm (self)")
 	if partner != nil {
-		partner.Send(buildTradeConfirm(2, confirmed), "0x0A0A exchange confirm (partner)")
+		partner.Send(tradeWithToken(buildTradeConfirm(2, confirmed), token, revision), "0x0A0A exchange confirm (partner)")
 	}
 	if done && partner != nil {
 		queueTradeCommit(t)
@@ -608,8 +748,20 @@ func (s *Session) finalizeTrade(trade *tradeSession, partner *ConnectedPlayer) {
 	if refresh := partner.TakeTradeRefresh(); refresh != nil {
 		other.applyTradeRefresh(refresh)
 	}
-	if !tradePeersEligible(me, partner) || !tradeInRange(me, partner) || !offerValid(s.items, &mine, s.char.Money) || !offerValid(other.items, &theirs, other.char.Money) || !offerFits(other.items, &mine) || !offerFits(s.items, &theirs) {
+	if !tradePeersEligible(me, partner) || !tradeInRange(me, partner) || !offerValid(s.items, &mine, s.char.Money) || !offerValid(other.items, &theirs, other.char.Money) {
 		cancel(fmt.Errorf("offer no longer valid"))
+		return
+	}
+	// Native results: 4/5 distinguish whose inventory lacks space;
+	// 6/7 distinguish whose incoming gold exceeds the cap.
+	if !offerFits(s.items, &theirs) {
+		me.Send(tradePacket(packet.ExchangeEnd, 4), "exchange own inventory full")
+		partner.Send(tradePacket(packet.ExchangeEnd, 5), "exchange partner inventory full")
+		return
+	}
+	if !offerFits(other.items, &mine) {
+		me.Send(tradePacket(packet.ExchangeEnd, 5), "exchange partner inventory full")
+		partner.Send(tradePacket(packet.ExchangeEnd, 4), "exchange own inventory full")
 		return
 	}
 	a, b := db.CharacterChange{Before: *s.char, After: *s.char, ItemsBefore: s.items}, db.CharacterChange{Before: *other.char, After: *other.char, ItemsBefore: other.items}
@@ -618,7 +770,14 @@ func (s *Session) finalizeTrade(trade *tradeSession, partner *ConnectedPlayer) {
 	delta := int64(theirs.money) - int64(mine.money)
 	myMoney, otherMoney := int64(s.char.Money)+delta, int64(other.char.Money)-delta
 	if myMoney < 0 || otherMoney < 0 || myMoney > db.MoneyCap || otherMoney > db.MoneyCap {
-		cancel(fmt.Errorf("trade exceeds money limit"))
+		s.log.Printf("GX Server World trade canceled character_id=%d: gold limit balances=%d/%d offers=%d/%d", partner.CharacterID, s.char.Money, other.char.Money, mine.money, theirs.money)
+		if myMoney > db.MoneyCap || myMoney < 0 {
+			me.Send(tradePacket(packet.ExchangeEnd, 6), "exchange own gold limit")
+			partner.Send(tradePacket(packet.ExchangeEnd, 7), "exchange partner gold limit")
+		} else {
+			me.Send(tradePacket(packet.ExchangeEnd, 7), "exchange partner gold limit")
+			partner.Send(tradePacket(packet.ExchangeEnd, 6), "exchange own gold limit")
+		}
 		return
 	}
 	a.After.Money, b.After.Money = uint32(myMoney), uint32(otherMoney)

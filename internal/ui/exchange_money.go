@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"strconv"
 )
@@ -72,6 +73,9 @@ func (m *ExchangeMoney) Update(in *platform.Input) (value uint64, done, cancel b
 		}
 		if len(m.text) < 10 {
 			m.text += string(r)
+			if value, err := strconv.ParseUint(m.text, 10, 64); err == nil && value > uint64(proto.MoneyCap) {
+				m.text = strconv.FormatUint(uint64(proto.MoneyCap), 10)
+			}
 		}
 	}
 	if in.HasKey(platform.KeyEnter) || m.ok.Update(in) {

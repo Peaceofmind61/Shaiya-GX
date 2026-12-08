@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"testing"
 )
@@ -121,5 +122,83 @@ func TestExchangeRemovalIdentifiesSideWithMatchingSlots(t *testing.T) {
 	w.Raw([]byte{2, 0})
 	if _, err := s.Apply(w.Bytes()); err != nil || s.Exchange.Other[0].Type != 0 {
 		t.Fatalf("peer removal failed: %v", err)
+	}
+}
+
+func TestExchangeReorderedUpdatesKeepNewestRevision(t *testing.T) {
+	s := New()
+	s.SelfID = 1
+	start := proto.NewWriter(proto.ExchangeStart)
+	start.U32(2)
+	start.U8(0)
+	start.Raw(make([]byte, proto.ExchangeTokenSize))
+	start.Raw(binary.LittleEndian.AppendUint64(nil, 1))
+	if _, err := s.Apply(start.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	update := func(kind uint8, money uint32, marker byte, rev uint64) []byte {
+		w := proto.NewWriter(proto.ExchangeAddMoney)
+		w.U8(kind)
+		w.U32(money)
+		token := make([]byte, proto.ExchangeTokenSize)
+		token[0] = marker
+		w.Raw(token)
+		w.Raw(binary.LittleEndian.AppendUint64(nil, rev))
+		return w.Bytes()
+	}
+	// Two concurrent participants can publish their separate changes out of order.
+	if _, err := s.Apply(update(2, 30, 3, 3)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(update(1, 50, 2, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if s.Exchange.Revision != 3 || s.Exchange.Token[0] != 3 || s.Exchange.OwnMoney != 50 || s.Exchange.OtherMoney != 30 {
+		t.Fatalf("reordered updates: %+v", s.Exchange)
+	}
+	proof, ok := s.ExchangeProof()
+	if !ok {
+		t.Fatal("missing proof")
+	}
+	var token [proto.ExchangeTokenSize]byte
+	token[0] = 3
+	expected := proto.ExchangeProof(token, 1, 2, proto.ExchangeSnapshot{Money: 50}, proto.ExchangeSnapshot{Money: 30})
+	if proof != expected {
+		t.Fatal("proof does not cover final offers")
+	}
+}
+
+func TestExchangeIgnoresOutdatedReadinessNotifications(t *testing.T) {
+	s := New()
+	s.SelfID = 1
+	start := proto.NewWriter(proto.ExchangeStart)
+	start.U32(2)
+	start.U8(0)
+	start.Raw(make([]byte, proto.ExchangeTokenSize))
+	start.Raw(binary.LittleEndian.AppendUint64(nil, 1))
+	if _, err := s.Apply(start.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	update := func(op proto.Opcode, kind, value byte, revision uint64) []byte {
+		w := proto.NewWriter(op)
+		w.U8(kind)
+		w.U8(value)
+		token := make([]byte, proto.ExchangeTokenSize)
+		token[0] = byte(revision)
+		w.Raw(token)
+		w.Raw(binary.LittleEndian.AppendUint64(nil, revision))
+		return w.Bytes()
+	}
+	if _, err := s.Apply(update(proto.ExchangeReady, 3, 1, 3)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(update(proto.ExchangeReady, 2, 0, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(update(proto.ExchangeConfirm, 2, 1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if s.Exchange.OtherReady || s.Exchange.OtherConfirmed || s.Exchange.Revision != 3 {
+		t.Fatal("outdated state was displayed")
 	}
 }

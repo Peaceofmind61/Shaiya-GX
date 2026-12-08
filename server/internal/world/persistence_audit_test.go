@@ -7,8 +7,17 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 )
+
+func tradeTestProof(s *Session) []byte {
+	t := tradeFor(s.char.ID)
+	t.mu.Lock()
+	proof := t.proof()
+	t.mu.Unlock()
+	return proof[:]
+}
 
 func auditTradePair(t *testing.T) (*Session, *Session) {
 	t.Helper()
@@ -482,8 +491,8 @@ func TestTradeOfferChangeClearsBothConfirmations(t *testing.T) {
 	a.syncPlayer()
 	b.syncPlayer()
 	startTrade(a.player, b.player)
-	a.handleTradeReady(0)
-	a.handleTradeConfirm(true)
+	a.handleTradeReady(0, tradeTestProof(a))
+	a.handleTradeConfirm(true, tradeTestProof(a))
 	b.handleTradeMoney(10)
 	tr := tradeFor(a.char.ID)
 	if tr == nil {
@@ -495,8 +504,8 @@ func TestTradeOfferChangeClearsBothConfirmations(t *testing.T) {
 	if own.ready || own.confirmed || other.ready || other.confirmed {
 		t.Fatal("offer change retained confirmation")
 	}
-	b.handleTradeReady(0)
-	b.handleTradeConfirm(true)
+	b.handleTradeReady(0, tradeTestProof(b))
+	b.handleTradeConfirm(true, tradeTestProof(b))
 	if tradeFor(a.char.ID) == nil {
 		t.Fatal("other player confirmed the altered trade alone")
 	}
@@ -533,32 +542,194 @@ func TestTradeReadinessAndConfirmationAreSeparate(t *testing.T) {
 	if tr == nil {
 		t.Fatal("trade did not start")
 	}
-	a.handleTradeConfirm(true)
+	a.handleTradeConfirm(true, tradeTestProof(a))
 	tr.mu.Lock()
 	premature := tr.offer(a.char.ID).confirmed
 	tr.mu.Unlock()
 	if premature {
 		t.Fatal("confirmation accepted before OK")
 	}
-	a.handleTradeReady(0)
+	a.handleTradeReady(0, tradeTestProof(a))
 	tr.mu.Lock()
 	ready, confirmed := tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
 	tr.mu.Unlock()
 	if !ready || confirmed {
 		t.Fatal("OK did not leave confirmation independent")
 	}
-	a.handleTradeConfirm(true)
+	a.handleTradeConfirm(true, tradeTestProof(a))
 	tr.mu.Lock()
 	confirmed = tr.offer(a.char.ID).confirmed
 	tr.mu.Unlock()
 	if !confirmed {
 		t.Fatal("confirmation not accepted after OK")
 	}
-	a.handleTradeReady(1)
+	a.handleTradeReady(1, tradeTestProof(a))
 	tr.mu.Lock()
 	ready, confirmed = tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
 	tr.mu.Unlock()
 	if ready || confirmed {
 		t.Fatal("undoing OK retained confirmation")
+	}
+}
+
+func TestTradeProofRejectsCrossedAndReplayedConfirmations(t *testing.T) {
+	a, b := auditTradePair(t)
+	a.char.PosX, a.char.PosZ, b.char.PosX, b.char.PosZ = 0, 0, 0, 0
+	a.syncPlayer()
+	b.syncPlayer()
+	startTrade(a.player, b.player)
+	old := tradeTestProof(a)
+	a.handleTradeReady(0, old)
+	b.handleTradeMoney(100)
+	current := tradeTestProof(a)
+	a.handleTradeReady(0, old)
+	a.handleTradeConfirm(true, old)
+	tr := tradeFor(a.char.ID)
+	tr.mu.Lock()
+	staleReady, staleConfirm := tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if staleReady || staleConfirm {
+		t.Fatal("crossed old proof authorized the changed offer")
+	}
+	// Even a latest token cannot authorize a client view missing an update.
+	mixed := append([]byte(nil), old...)
+	copy(mixed[:proto.ExchangeTokenSize], current[:proto.ExchangeTokenSize])
+	a.handleTradeReady(0, mixed)
+	a.handleTradeConfirm(true, mixed)
+	a.handleTradeReady(0, nil)
+	a.handleTradeConfirm(true, nil)
+	tr.mu.Lock()
+	staleReady, staleConfirm = tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if staleReady || staleConfirm {
+		t.Fatal("mixed, legacy, or incomplete proof was accepted")
+	}
+	b.handleTradeReady(0, current)
+	b.handleTradeConfirm(true, current)
+	a.handleTradeReady(0, current)
+	a.handleTradeConfirm(true, current)
+	tr.mu.Lock()
+	ok := tr.offerA.ready && tr.offerB.ready && tr.offerA.confirmed && tr.offerB.confirmed
+	tr.mu.Unlock()
+	if !ok {
+		t.Fatal("current matching proofs were not accepted")
+	}
+	endTrade(tr)
+	startTrade(a.player, b.player)
+	next := tradeFor(a.char.ID)
+	a.handleTradeReady(0, current)
+	a.handleTradeConfirm(true, current)
+	next.mu.Lock()
+	ready, confirmed := next.offer(a.char.ID).ready, next.offer(a.char.ID).confirmed
+	next.mu.Unlock()
+	if ready || confirmed {
+		t.Fatal("proof replayed into a later trade")
+	}
+}
+
+func TestTradeNativeCapacityFailureResults(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		fullOwn, gold bool
+		wantA, wantB  byte
+	}{
+		{"own inventory", true, false, 4, 5}, {"partner inventory", false, false, 5, 4},
+		{"own gold", true, true, 6, 7}, {"partner gold", false, true, 7, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := auditTradePair(t)
+			wireA, inA := gmWireSession(t, *a.char, false)
+			wireB, inB := gmWireSession(t, *b.char, false)
+			a.out, a.player.out = wireA.out, wireA.out
+			b.out, b.player.out = wireB.out, wireB.out
+			var mine, theirs tradeOffer
+			recipient, sender := b, a
+			offer := &mine
+			if tc.fullOwn {
+				recipient, sender, offer = a, b, &theirs
+			}
+			if tc.gold {
+				recipient.char.Money = db.MoneyCap
+				offer.money = 1
+			} else {
+				for _, pos := range freeInventorySlots(recipient.items) {
+					recipient.items = append(recipient.items, db.Item{UID: int64(100000 + len(recipient.items)), Bag: pos[0], Slot: pos[1], Type: 1, TypeID: 1, Count: 1})
+				}
+				item := db.Item{UID: 900000, Bag: 1, Slot: 23, Type: 1, TypeID: 1, Count: 1}
+				sender.items = append(sender.items, item)
+				offer.items[0] = &offeredItem{Item: item, Count: 1}
+			}
+			a.finalizeTrade(readyAuditTrade(a, b, mine, theirs), b.player)
+			pa := waitWorldPacket(t, inA, proto.ExchangeEnd)
+			pb := waitWorldPacket(t, inB, proto.ExchangeEnd)
+			if len(pa) != 3 || len(pb) != 3 || pa[2] != tc.wantA || pb[2] != tc.wantB {
+				t.Fatalf("got %x / %x; expected %d/%d", pa, pb, tc.wantA, tc.wantB)
+			}
+		})
+	}
+}
+
+func TestTradeGoldCapAppliesToFinalBalances(t *testing.T) {
+	for _, tc := range []struct {
+		name                             string
+		a, b, sendA, sendB, wantA, wantB uint32
+	}{
+		{"small transfer", 1000, 1000, 12, 0, 988, 1012},
+		{"receiver exactly at cap", 100, db.MoneyCap - 5, 5, 0, 95, db.MoneyCap},
+		{"receiver over cap", 100, db.MoneyCap - 5, 6, 0, 100, db.MoneyCap - 5},
+		{"sender receives at cap", db.MoneyCap - 5, 100, 0, 5, db.MoneyCap, 95},
+		{"both offer gold", db.MoneyCap, 100, 10, 10, db.MoneyCap, 100},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := auditTradePair(t)
+			a.char.Money, b.char.Money = tc.a, tc.b
+			if err := db.SaveCharacter(a.char); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SaveCharacter(b.char); err != nil {
+				t.Fatal(err)
+			}
+			a.finalizeTrade(readyAuditTrade(a, b, tradeOffer{money: tc.sendA}, tradeOffer{money: tc.sendB}), b.player)
+			if a.char.Money != tc.wantA || b.char.Money != tc.wantB {
+				t.Fatalf("balances %d/%d, want %d/%d", a.char.Money, b.char.Money, tc.wantA, tc.wantB)
+			}
+		})
+	}
+}
+
+func TestTradeRevokedConsentCannotBeReplayed(t *testing.T) {
+	a, b := auditTradePair(t)
+	a.char.PosX, a.char.PosZ, b.char.PosX, b.char.PosZ = 0, 0, 0, 0
+	a.syncPlayer()
+	b.syncPlayer()
+	startTrade(a.player, b.player)
+	tr := tradeFor(a.char.ID)
+	old := tradeTestProof(a)
+	a.handleTradeReady(0, old)
+	a.handleTradeConfirm(true, old)
+	a.handleTradeConfirm(false, nil)
+	a.handleTradeConfirm(true, old)
+	tr.mu.Lock()
+	confirmed := tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if confirmed {
+		t.Fatal("revoked confirmation replayed")
+	}
+	current := tradeTestProof(a)
+	a.handleTradeConfirm(true, current)
+	tr.mu.Lock()
+	confirmed = tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if !confirmed {
+		t.Fatal("fresh confirmation rejected")
+	}
+	a.handleTradeReady(1, nil)
+	a.handleTradeReady(0, current)
+	a.handleTradeConfirm(true, current)
+	tr.mu.Lock()
+	ready, confirmed := tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if ready || confirmed {
+		t.Fatal("revoked readiness replayed")
 	}
 }

@@ -111,7 +111,7 @@ func TestPacketLayoutsMatchClient(t *testing.T) {
 		{"0x0801 13 fields", buildGemAddResult(0, 0, 0, 0, 0, 0, 0, 0, 0), 16},
 		{"0x0805 005917b0", buildEnchantResult(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""), 34},
 		{"0x0806 00591170", buildComposeResult(0, 0, 0, ""), 24},
-		{"0x0a03 00592cc0", buildTradeStart(1), 5},
+		{"0x0a03 00592cc0", buildTradeStart(1, [proto.ExchangeTokenSize]byte{}, 1), 5 + proto.ExchangeRevisionSize},
 		{"0x0a05 00592d40", buildTradeReady(1, true), 2},
 		{"0x0a08 00592e30", buildTradeMoney(1, 1), 5},
 		{"0x0a09 00597040", buildTradeAddDest(0, nil), 33},
