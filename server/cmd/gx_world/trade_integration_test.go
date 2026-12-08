@@ -42,6 +42,9 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	a.write(msg(packet.ExchangeAddMoney, le(100)...))
 	a.until(packet.ExchangeAddMoney, seenA)
 	b.until(packet.ExchangeAddMoney, seenB)
+	b.write(msg(packet.ExchangeAddMoney, le(30)...))
+	b.until(packet.ExchangeAddMoney, seenB)
+	a.until(packet.ExchangeAddMoney, seenA)
 	a.write(msg(packet.ExchangeReady, 0))
 	b.write(msg(packet.ExchangeReady, 0))
 	var wg sync.WaitGroup
@@ -59,7 +62,7 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 			id    uint32
 			money uint32
 			count uint16
-		}{{idA, 900, 3}, {idB, 1100, 7}} {
+		}{{idA, 930, 3}, {idB, 1070, 7}} {
 			ch, err := db.CharacterByID(side.id)
 			if err != nil || ch.Money != side.money {
 				t.Fatalf("stored balance id=%d got=%d want=%d err=%v", side.id, ch.Money, side.money, err)

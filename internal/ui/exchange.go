@@ -25,6 +25,9 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 	ld := &loader{t: t}
 	p := &ExchangePanel{frame: ld.get(frame), duel: frame == "1on1_battle.png"}
 	p.confirm = Button{Tex: ld.get("change_decision_button.png"), OffX: 67, OffY: 210, DrawW: 128, DrawH: 32, HitW: 65, HitH: 26, UV: [5]UV{{0, 0, .25, 1}, {.25, 0, .5, 1}, {.5, 0, .75, 1}, {.5, 0, .75, 1}, {.75, 0, 1, 1}}}
+	if !p.duel {
+		p.confirm.OffY = 447
+	}
 	p.close = nativeClose(ld.get("talk1_close_button.png"), 174, 5)
 	return p, ld.err
 }
@@ -36,6 +39,12 @@ func ExchangeCell(side, index int) (int, int, bool) {
 		return 0, 0, false
 	}
 	return 22 + (index%4)*40, 91 + (index/4)*40 + side*237, true
+}
+func TradeCell(side, index int) (int, int, bool) {
+	return ExchangeCell(1-side, index)
+}
+func TradeHit(x, y int) (int, bool) {
+	return ExchangeHit(x, y-237)
 }
 func ExchangeHit(x, y int) (int, bool) {
 	for i := 0; i < 8; i++ {
@@ -52,22 +61,31 @@ func (p *ExchangePanel) Update(in *platform.Input, w, h int) (confirm, close boo
 	p.close.OriginX, p.close.OriginY = x, y
 	return p.confirm.Update(in), p.close.Update(in)
 }
-func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name string, ownMoney, otherMoney uint32, ready, otherReady bool) {
+func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownName string, ownMoney, otherMoney uint32, ready, otherReady bool) {
 	x, y := p.Origin(w, h)
 	s.Draw(p.frame, float32(x), float32(y), ExchangeWidth, ExchangeHeight, 0, 0, 200.0/256, 489.0/512, white)
 	if p.duel {
 		f.Draw(s, name, x+45, y+294, white, 120)
+		f.Draw(s, fmt.Sprint(ownMoney), x+90, y+179, white, 90)
+		f.Draw(s, fmt.Sprint(otherMoney), x+90, y+416, white, 90)
+		if ready {
+			f.Draw(s, Tr(12286), x+72, y+242, white, 64)
+		}
+		if otherReady {
+			f.Draw(s, Tr(12286), x+72, y+448, white, 64)
+		}
 	} else {
-		f.Draw(s, name, x+20, y+299, white, 160)
+		f.Draw(s, name, x+100-f.Width(name)/2, y+62, white, 160)
+		f.Draw(s, ownName, x+100-f.Width(ownName)/2, y+299, white, 160)
+		f.Draw(s, fmt.Sprint(otherMoney), x+90, y+179, white, 90)
+		f.Draw(s, fmt.Sprint(ownMoney), x+90, y+416, white, 90)
+		other := p.confirm
+		other.OriginX, other.OriginY, other.OffY = x, y, 210
+		other.Toggle, other.Checked = true, otherReady
+		other.Draw(s)
+		p.confirm.Toggle, p.confirm.Checked = true, ready
 	}
-	f.Draw(s, fmt.Sprint(ownMoney), x+90, y+179, white, 90)
-	f.Draw(s, fmt.Sprint(otherMoney), x+90, y+416, white, 90)
-	if ready {
-		f.Draw(s, Tr(12286), x+72, y+242, white, 64)
-	}
-	if otherReady {
-		f.Draw(s, Tr(12286), x+72, y+448, white, 64)
-	}
+
 	p.confirm.OriginX, p.confirm.OriginY = x, y
 	p.close.OriginX, p.close.OriginY = x, y
 	p.confirm.Draw(s)

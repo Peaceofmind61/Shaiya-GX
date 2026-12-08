@@ -135,7 +135,7 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 	}
 	x0, y0 := a.exchangeUI.Origin(w, h)
 	if in.RightPressed {
-		if slot, hit := ui.ExchangeHit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 {
+		if slot, hit := ui.TradeHit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 {
 			if !a.exchangeCanEdit() {
 				return true
 			}
@@ -152,7 +152,7 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if in.Clicked && in.MouseX >= x0+87 && in.MouseX < x0+182 && in.MouseY >= y0+175 && in.MouseY < y0+197 && a.exchangeMoney != nil {
+	if in.Clicked && in.MouseX >= x0+87 && in.MouseX < x0+182 && in.MouseY >= y0+412 && in.MouseY < y0+434 && a.exchangeMoney != nil {
 		if a.exchangeCanEdit() {
 			v.moneyOpen = true
 			a.exchangeMoney.Open(w, h, x.OwnMoney)
@@ -201,7 +201,11 @@ func (a *App) drawExchange(w, h int) {
 	if e := a.state.Entities[x.PartnerID]; e != nil && e.Shape != nil && e.Shape.Name != "" {
 		name = e.Shape.Name
 	}
-	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, x.OwnMoney, x.OtherMoney, x.OwnReady && x.OwnConfirmed, x.OtherReady && x.OtherConfirmed)
+	ownName := ""
+	if a.state.Self.Shape != nil {
+		ownName = a.state.Self.Shape.Name
+	}
+	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, ownName, x.OwnMoney, x.OtherMoney, x.OwnReady && x.OwnConfirmed, x.OtherReady && x.OtherConfirmed)
 	px, py := a.exchangeUI.Origin(w, h)
 	for side := 0; side < 2; side++ {
 		for i := 0; i < proto.ExchangeSlots; i++ {
@@ -212,7 +216,7 @@ func (a *App) drawExchange(w, h int) {
 			if it.Type == 0 || it.Count == 0 {
 				continue
 			}
-			cx, cy, _ := ui.ExchangeCell(side, i)
+			cx, cy, _ := ui.TradeCell(side, i)
 			if d := a.itemsItem(it.Type, it.TypeID); d != nil {
 				a.drawItemIcon(d, px+cx, py+cy, 32, white, &proto.InventoryItem{Type: it.Type, TypeID: it.TypeID, Gems: it.Gems})
 			}

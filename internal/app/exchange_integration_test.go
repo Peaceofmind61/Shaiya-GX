@@ -78,7 +78,7 @@ func TestExchangeAgainstRapture(t *testing.T) {
 		t.Fatal("fixture outside inventory")
 	}
 	ex, ey := a1.exchangeUI.Origin(1024, 768)
-	dx, dy, _ := ui.ExchangeCell(0, 0)
+	dx, dy, _ := ui.TradeCell(0, 0)
 	pollA := func(cond func() bool) {
 		t.Helper()
 		deadline := time.Now().Add(8 * time.Second)
@@ -115,8 +115,8 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	if count(a) != countA || count(b) != countB {
 		t.Fatal("offer changed inventory before confirmation")
 	}
-	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 180, Pressed: true, MouseDown: true}, 1024, 768)
-	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 180, Clicked: true}, 1024, 768)
+	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 417, Pressed: true, MouseDown: true}, 1024, 768)
+	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 417, Clicked: true}, 1024, 768)
 	if !a1.exchange.moneyOpen {
 		t.Fatal("money dialog missing")
 	}
@@ -136,8 +136,8 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	waitB(func() bool { return b.Exchange.Other[0].Count == 1 })
 	confirm := func(app *App) {
 		x, y := app.exchangeUI.Origin(1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 215, Pressed: true, MouseDown: true}, 1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 215, Clicked: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 452, Pressed: true, MouseDown: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 452, Clicked: true}, 1024, 768)
 	}
 	confirm(a1)
 	waitA(func() bool { return a.Exchange.OwnReady && a.Exchange.OwnConfirmed })
@@ -204,7 +204,7 @@ func TestExchangeDeclineEditAndCancelAgainstRapture(t *testing.T) {
 	waitB(func() bool { return b.Exchange.Own[0].Item.Count == 1 })
 	waitA(func() bool { return a.Exchange.Other[0].Count == 1 })
 	x, y := a1.exchangeUI.Origin(1024, 768)
-	cx, cy, _ := ui.ExchangeCell(0, 0)
+	cx, cy, _ := ui.TradeCell(0, 0)
 	a1.worldControls(&platform.Input{MouseX: x + cx + 1, MouseY: y + cy + 1, RightPressed: true, RightDown: true}, 1024, 768)
 	if a1.exchange.mutation != 0 || a.Exchange.Own[0].Item.Count != 1 || !a.Exchange.Active {
 		t.Fatal("unsafe removal was not blocked")

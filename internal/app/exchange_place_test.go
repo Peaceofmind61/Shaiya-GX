@@ -72,7 +72,7 @@ func TestTradeDragRespectsFrontWindow(t *testing.T) {
 		ix, iy := a.inventoryUI.Origin(1024, 768)
 		sx, sy, _, _ := ui.InventoryCell(1, 0)
 		ex, ey := a.exchangeUI.Origin(1024, 768)
-		dx, dy, _ := ui.ExchangeCell(0, 0)
+		dx, dy, _ := ui.TradeCell(0, 0)
 		if blocked {
 			a.status.open = true
 			a.statusUI.Position.Move(ex, ey, 1024, 768, ui.StatusWidth, ui.StatusHeight)
