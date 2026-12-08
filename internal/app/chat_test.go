@@ -164,11 +164,18 @@ func TestChatPrefixesSendToClassicChannels(t *testing.T) {
 		{"@hello", "hello", proto.ChatParty},
 		{"hello ~", "hello ~", proto.ChatNormal},
 	} {
+		a.chatUI.Channel = proto.ChannelNormal
 		a.updateChat(enter)
 		a.updateChat(&platform.Input{Chars: []rune(tc.text)})
 		a.updateChat(enter)
-		if a.chatOpen || a.chatUI.Channel != proto.ChannelNormal {
-			t.Fatalf("%q changed the selected channel or left the composer open", tc.text)
+		// The prefix's channel stays selected for the next message.
+		want := map[proto.Opcode]uint8{proto.ChatMap: proto.ChannelArea, proto.ChatParty: proto.ChannelParty,
+			proto.ChatGuild: proto.ChannelGuild, proto.ChatWorld: proto.ChannelTrade}[tc.op]
+		if want == 0 {
+			want = proto.ChannelNormal
+		}
+		if a.chatOpen || a.chatUI.Channel != want {
+			t.Fatalf("%q left channel %d selected (want %d) or left the composer open", tc.text, a.chatUI.Channel, want)
 		}
 		if tc.op == 0 {
 			continue // An unexpected packet will be read by the next case.
@@ -177,10 +184,10 @@ func TestChatPrefixesSendToClassicChannels(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := netx.ReadFrame(reader)
-		want := proto.NewWriter(tc.op)
-		want.Text(tc.body)
-		if err != nil || !bytes.Equal(got, want.Bytes()) {
-			t.Fatalf("%q sent %x (%v), want %x", tc.text, got, err, want.Bytes())
+		packet := proto.NewWriter(tc.op)
+		packet.Text(tc.body)
+		if err != nil || !bytes.Equal(got, packet.Bytes()) {
+			t.Fatalf("%q sent %x (%v), want %x", tc.text, got, err, packet.Bytes())
 		}
 	}
 }
