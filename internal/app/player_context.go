@@ -43,10 +43,19 @@ func (a *App) contextActions(id uint32) []contextAction {
 		}
 	}
 	if !sameFaction && id != a.state.SelfID {
+		var actions []contextAction
 		if a.canViewPersonalMarket(id) {
-			return []contextAction{{label: "View market"}}
+			actions = append(actions, contextAction{label: "View market"})
 		}
-		return nil
+		if a.state.MapID == 42 {
+			if !a.state.Exchange.Active && a.state.Duel.Phase == game.DuelNone && a.state.GuildDuel.Phase == game.DuelNone {
+				actions = append(actions, contextAction{label: "Trade", packet: proto.ExchangeRequestPacket(id)})
+			}
+			if a.chatEntityName(id) != "" {
+				actions = append(actions, contextAction{label: "Whisper"})
+			}
+		}
+		return actions
 	}
 	var out []contextAction
 	if a.canViewPersonalMarket(id) {
@@ -304,7 +313,7 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 		pointer := *in
 		pointer.Clicked = true
 		picked := a.pickMob(&pointer, w, h)
-		if e := a.state.Entities[picked]; picked == a.state.Target && e != nil && e.Kind == game.KindUser {
+		if e := a.state.Entities[picked]; (picked == a.state.Target || a.state.MapID == 42) && e != nil && e.Kind == game.KindUser {
 			id, checkRange = picked, true
 		}
 	}

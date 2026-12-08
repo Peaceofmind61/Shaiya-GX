@@ -150,7 +150,7 @@ func buildTradeStart(partner uint32) []byte {
 }
 
 func tradePeersEligible(a, b *ConnectedPlayer) bool {
-	return a != b && a.canSee(b) && b.canSee(a) && a.MapID() == b.MapID() && a.Faction() == b.Faction()
+	return a != b && a.canSee(b) && b.canSee(a) && a.MapID() == b.MapID() && (a.Faction() == b.Faction() || a.MapID() == 42)
 }
 
 func tradeInRange(a, b *ConnectedPlayer) bool {

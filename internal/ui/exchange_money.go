@@ -84,7 +84,14 @@ func (m *ExchangeMoney) Update(in *platform.Input) (value uint64, done, cancel b
 }
 func (m *ExchangeMoney) Draw(s render.QuadDrawer, f *Font) {
 	s.Draw(m.frame, float32(m.X), float32(m.Y), 200, 104, 0, 0, 200.0/256, 104.0/128, white)
-	f.Draw(s, m.text+"_", m.X+28, m.Y+36, white, 102)
+	text, tint := m.text, white
+	if text != "" {
+		if value, err := strconv.ParseUint(text, 10, 64); err == nil {
+			text = GoldAmountText(value)
+			tint = goldTint(uint32(min(value, uint64(^uint32(0)))))
+		}
+	}
+	f.Draw(s, text+"_", m.X+28, m.Y+36, tint, 102)
 	m.ok.OriginX, m.ok.OriginY = m.X, m.Y
 	m.close.OriginX, m.close.OriginY = m.X, m.Y
 	m.ok.Draw(s)

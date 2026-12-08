@@ -170,3 +170,19 @@ func TestPlayerContextOwnsTheDismissalPress(t *testing.T) {
 		t.Fatal("the next right press did not go to the camera")
 	}
 }
+
+func TestEnemyContextIsLimitedToMarketMap(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: 0}
+	a.state.Entities[2] = &game.Entity{ID: 2, Kind: game.KindUser, Shape: &proto.UserShape{Name: "Enemy", Race: 2}}
+	a.state.MapID = 1
+	if actions := a.contextActions(2); len(actions) != 0 {
+		t.Fatalf("enemy menu outside map 42: %+v", actions)
+	}
+	a.state.MapID = 42
+	actions := a.contextActions(2)
+	if len(actions) != 2 || actions[0].label != "Trade" || actions[1].label != "Whisper" {
+		t.Fatalf("enemy menu on map 42: %+v", actions)
+	}
+}

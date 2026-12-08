@@ -16,3 +16,19 @@ func TestTradeRangeHorizontalBoundary(t *testing.T) {
 		t.Fatal("more than ten units must be rejected")
 	}
 }
+
+func TestTradeFactionExceptionOnlyOnMarketMap(t *testing.T) {
+	a := &ConnectedPlayer{CharacterID: 1, mapID: 42, faction: 0}
+	b := &ConnectedPlayer{CharacterID: 2, mapID: 42, faction: 1}
+	if !tradePeersEligible(a, b) {
+		t.Fatal("opposite factions cannot trade in map 42")
+	}
+	a.mapID, b.mapID = 1, 1
+	if tradePeersEligible(a, b) {
+		t.Fatal("opposite factions can trade outside map 42")
+	}
+	b.faction = 0
+	if !tradePeersEligible(a, b) {
+		t.Fatal("same faction trade rejected")
+	}
+}

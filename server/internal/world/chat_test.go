@@ -84,3 +84,17 @@ func TestWhisper(t *testing.T) {
 		t.Fatalf("whisper to self got %x, want %x", selfReply, want)
 	}
 }
+
+func TestWhisperCrossFactionOnlyWhenBothOnMap42(t *testing.T) {
+	for _, tc := range []struct {
+		own, other uint16
+		allow      bool
+	}{{42, 42, true}, {42, 1, false}, {1, 42, false}, {1, 1, false}} {
+		if got := canWhisperAcrossFactions(FactionLight, FactionDark, tc.own, tc.other); got != tc.allow {
+			t.Errorf("maps %d/%d: got %v", tc.own, tc.other, got)
+		}
+	}
+	if !canWhisperAcrossFactions(FactionLight, FactionLight, 1, 42) {
+		t.Fatal("same-faction whisper was restricted")
+	}
+}

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
@@ -26,9 +25,9 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 	p := &ExchangePanel{frame: ld.get(frame), duel: frame == "1on1_battle.png"}
 	p.confirm = Button{Tex: ld.get("change_decision_button.png"), OffX: 67, OffY: 210, DrawW: 128, DrawH: 32, HitW: 65, HitH: 26, UV: [5]UV{{0, 0, .25, 1}, {.25, 0, .5, 1}, {.5, 0, .75, 1}, {.5, 0, .75, 1}, {.75, 0, 1, 1}}}
 	if !p.duel {
+		p.confirm = Button{Tex: ld.get("ok_button.png"), OffX: 67, OffY: 447, DrawW: 128, DrawH: 32, HitW: 65, HitH: 25, UV: FourRowUV}
 		p.otherConfirm = p.confirm
 		p.otherConfirm.OffY = 210
-		p.confirm.OffY = 447
 	}
 	p.close = nativeClose(ld.get("talk1_close_button.png"), 174, 5)
 	return p, ld.err
@@ -68,8 +67,8 @@ func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownNa
 	s.Draw(p.frame, float32(x), float32(y), ExchangeWidth, ExchangeHeight, 0, 0, 200.0/256, 489.0/512, white)
 	if p.duel {
 		f.Draw(s, name, x+45, y+294, white, 120)
-		f.Draw(s, fmt.Sprint(ownMoney), x+90, y+179, white, 90)
-		f.Draw(s, fmt.Sprint(otherMoney), x+90, y+416, white, 90)
+		f.Draw(s, GoldText(ownMoney), x+90, y+179, goldTint(ownMoney), 90)
+		f.Draw(s, GoldText(otherMoney), x+90, y+416, goldTint(otherMoney), 90)
 		if ready {
 			f.Draw(s, Tr(12286), x+72, y+242, white, 64)
 		}
@@ -79,8 +78,8 @@ func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownNa
 	} else {
 		f.Draw(s, name, x+100-f.Width(name)/2, y+62, white, 160)
 		f.Draw(s, ownName, x+100-f.Width(ownName)/2, y+299, white, 160)
-		f.Draw(s, fmt.Sprint(otherMoney), x+90, y+179, white, 90)
-		f.Draw(s, fmt.Sprint(ownMoney), x+90, y+416, white, 90)
+		f.Draw(s, GoldText(otherMoney), x+90, y+179, goldTint(otherMoney), 90)
+		f.Draw(s, GoldText(ownMoney), x+90, y+416, goldTint(ownMoney), 90)
 		p.otherConfirm.OriginX, p.otherConfirm.OriginY = x, y
 		p.otherConfirm.Toggle, p.otherConfirm.Checked = true, otherReady
 		p.otherConfirm.Draw(s)

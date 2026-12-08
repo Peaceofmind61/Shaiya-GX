@@ -475,3 +475,50 @@ func TestTradeMovementCancelsOnlyBeyondRange(t *testing.T) {
 		t.Fatal("trade survived excess distance")
 	}
 }
+
+func TestTradeOfferChangeClearsBothConfirmations(t *testing.T) {
+	a, b := auditTradePair(t)
+	a.char.PosX, a.char.PosZ, b.char.PosX, b.char.PosZ = 0, 0, 0, 0
+	a.syncPlayer()
+	b.syncPlayer()
+	startTrade(a.player, b.player)
+	a.handleTradeReady(0)
+	a.handleTradeConfirm(true)
+	b.handleTradeMoney(10)
+	tr := tradeFor(a.char.ID)
+	if tr == nil {
+		t.Fatal("trade ended after offer change")
+	}
+	tr.mu.Lock()
+	own, other := *tr.offer(a.char.ID), *tr.offer(b.char.ID)
+	tr.mu.Unlock()
+	if own.ready || own.confirmed || other.ready || other.confirmed {
+		t.Fatal("offer change retained confirmation")
+	}
+	b.handleTradeReady(0)
+	b.handleTradeConfirm(true)
+	if tradeFor(a.char.ID) == nil {
+		t.Fatal("other player confirmed the altered trade alone")
+	}
+}
+
+func TestTradeOpposingFactionsOnMarketMap(t *testing.T) {
+	a, b := auditTradePair(t)
+	for _, s := range []*Session{a, b} {
+		s.char.MapID, s.char.PosX, s.char.PosZ = 42, 0, 0
+		s.syncPlayer()
+		s.player.mu.Lock()
+		s.player.mapID = 42
+		s.player.mu.Unlock()
+	}
+	b.faction = FactionDark
+	b.player.mu.Lock()
+	b.player.faction = FactionDark
+	b.player.mu.Unlock()
+	a.handleTradeRequest(b.char.ID)
+	b.handleTradeAnswer(true)
+	tr := tradeFor(a.char.ID)
+	if tr == nil || tradeFor(b.char.ID) != tr {
+		t.Fatal("cross-faction request did not start on map 42")
+	}
+}

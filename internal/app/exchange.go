@@ -212,6 +212,11 @@ func (a *App) drawExchange(w, h int) {
 	}
 	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, ownName, x.OwnMoney, x.OtherMoney, x.OwnReady && x.OwnConfirmed, x.OtherReady && x.OtherConfirmed)
 	px, py := a.exchangeUI.Origin(w, h)
+	a.clearTooltipUnderPanel(px, py, ui.ExchangeWidth, ui.ExchangeHeight)
+	hoverAllowed := a.exchange.move == nil && !a.inventory.dragging && a.exchange.quantity == nil && !a.exchange.moneyOpen
+	if top := a.topPersonalAt(a.lastMouseX, a.lastMouseY, w, h); top >= 0 && top != personalExchange {
+		hoverAllowed = false
+	}
 	for side := 0; side < 2; side++ {
 		for i := 0; i < proto.ExchangeSlots; i++ {
 			it := x.Other[i]
@@ -223,7 +228,11 @@ func (a *App) drawExchange(w, h int) {
 			}
 			cx, cy, _ := ui.TradeCell(side, i)
 			if d := a.itemsItem(it.Type, it.TypeID); d != nil {
-				a.drawItemIcon(d, px+cx, py+cy, 32, white, &proto.InventoryItem{Type: it.Type, TypeID: it.TypeID, Gems: it.Gems})
+				instance := exchangeItemInstance(it)
+				a.drawItemIcon(d, px+cx, py+cy, 32, white, &instance)
+				if hoverAllowed && a.lastMouseX >= px+cx && a.lastMouseX < px+cx+32 && a.lastMouseY >= py+cy && a.lastMouseY < py+cy+32 {
+					a.drawItemDetails(d, &instance, it.Count, px+cx, py+cy, w, h, "")
+				}
 			}
 			if a.itemCount(it.Type, it.TypeID, it.Count) > 0 {
 				text := fmt.Sprint(it.Count)
@@ -237,6 +246,10 @@ func (a *App) drawExchange(w, h int) {
 			a.drawItemIcon(d, a.lastMouseX-16, a.lastMouseY-16, 32, white, &proto.InventoryItem{Type: offer.Type, TypeID: offer.TypeID, Gems: offer.Gems})
 		}
 	}
+}
+
+func exchangeItemInstance(it proto.ExchangeItem) proto.InventoryItem {
+	return proto.InventoryItem{Type: it.Type, TypeID: it.TypeID, Count: it.Count, Quality: it.Quality, Gems: it.Gems, Craft: it.Craft}
 }
 
 // placeExchangeBesideInventory opens the inventory in front and puts the
