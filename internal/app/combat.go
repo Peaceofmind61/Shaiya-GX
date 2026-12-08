@@ -104,7 +104,18 @@ func (a *App) updateCombat(in *platform.Input, w, h int) {
 				return
 			}
 		}
-		if target != a.state.Target && a.wv.engagedID != target {
+		// The target key keeps an attack going (0x43cf95 replaces the target
+		// and clears only the sent-attack flags, not the action state), so the
+		// chase and the swings continue on the new target.
+		v := a.wv
+		cycleAttack := in.HasKey(platform.KeyTarget) && !in.Clicked && target != 0 && target != a.state.Target &&
+			(v.attackSent || v.engagedID != 0 || v.approachTarget != 0 && !v.approachLoot && !v.approachInteract && len(v.approachSkill) == 0)
+		if cycleAttack {
+			if !a.abandonAttack() {
+				return
+			}
+			v.approachTarget, v.approachSkill = 0, nil
+		} else if target != a.state.Target && a.wv.engagedID != target {
 			// Selecting something else leaves the previous attack action.
 			if !a.abandonAttack() {
 				return
@@ -130,6 +141,10 @@ func (a *App) updateCombat(in *platform.Input, w, h int) {
 		a.state.Target = target
 		if in.Clicked {
 			a.wv.travel = false
+		}
+		if cycleAttack {
+			a.attackTarget()
+			return
 		}
 		// Native 0x43bfa0: a click selects; a click on the already selected
 		// target engages it. There is no time window between the two clicks.

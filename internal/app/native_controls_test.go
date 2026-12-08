@@ -317,3 +317,24 @@ func TestTurnSpeedAndDoubleTapUseNativeTiming(t *testing.T) {
 		t.Fatal("a long frame counted as a double tap")
 	}
 }
+
+// The target key during an attack moves the attack to the new target instead
+// of ending it (0x43cf95 keeps the action state).
+func TestTargetKeyKeepsAttackingTheNewTarget(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.state.Entities[20] = &game.Entity{ID: 20, X: 1, Kind: game.KindUser, Shape: &proto.UserShape{Faction: 1}}
+	a.state.Entities[21] = &game.Entity{ID: 21, X: 20, Kind: game.KindUser, Shape: &proto.UserShape{Faction: 1}}
+	a.state.Target = 20
+	a.keepChasing(20)
+	a.updateCombat(&platform.Input{Keys: []platform.Key{platform.KeyTarget}}, 1024, 768)
+	if a.state.Target != 21 || a.wv.approachTarget != 21 {
+		t.Fatal("the target key ended the attack instead of moving it to the new target", a.state.Target, a.wv.approachTarget)
+	}
+	// Without an attack the key only selects.
+	a.wv.attackSent, a.wv.engagedID, a.wv.approachTarget, a.wv.travel = false, 0, 0, false
+	a.updateCombat(&platform.Input{Keys: []platform.Key{platform.KeyTarget}}, 1024, 768)
+	if a.state.Target != 20 || a.wv.approachTarget != 0 {
+		t.Fatal("the target key started an attack by itself", a.state.Target, a.wv.approachTarget)
+	}
+}
