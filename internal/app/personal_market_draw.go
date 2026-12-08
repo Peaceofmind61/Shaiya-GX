@@ -130,14 +130,14 @@ func (a *App) personalMarketSignAnchor(id uint32) (render.V3, int, bool) {
 		if !ok || a.wv.self == nil {
 			return render.V3{}, 0, false
 		}
-		pos, offset := a.playerNameplateAnchor(id, a.wv.self, slot.Race, a.state.Self.Dead || a.state.Self.Sitting, a.state.Self.Vehicle)
+		pos, offset := a.playerNameplateAnchor(id, a.wv.self, slot.Race, a.state.Self.Dead || seatedPlate(a.wv.self, a.state.Self.Sitting), a.state.Self.Vehicle)
 		return pos, offset, true
 	}
 	actor, e := a.wv.actors[id], a.state.Entities[id]
 	if actor == nil || actor.character == nil || e == nil {
 		return render.V3{}, 0, false
 	}
-	pos, offset := a.playerNameplateAnchor(id, actor.character, actor.shape.Race, e.Dead || e.Sitting, e.Vehicle)
+	pos, offset := a.playerNameplateAnchor(id, actor.character, actor.shape.Race, e.Dead || seatedPlate(actor.character, e.Sitting), e.Vehicle)
 	return pos, offset, true
 }
 

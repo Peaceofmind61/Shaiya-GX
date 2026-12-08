@@ -572,6 +572,14 @@ func groundItemLabelPosition(w *scene.World, it proto.GroundItem) render.V3 {
 
 // playerNameplateAnchor uses the projected actor origin from the native
 // player pass. GX stores the feet position, 0.9 below the native base.
+// seatedPlate lowers a player's name only once the sit-down clip has ended.
+// The original keeps the standing height in state 5 (sitting down, clip 0xa at
+// 0x560ebd), lowers it in state 7 (seated, set when the clip ends at 0x41be66)
+// and raises it again in state 6 (standing up); see the anchor at 0x44b877.
+func seatedPlate(actor *scene.Character, sitting bool) bool {
+	return sitting && !actor.PlayingAction(10)
+}
+
 func (a *App) playerNameplateAnchor(id uint32, actor *scene.Character, race uint8, low bool, vehicle proto.VehicleState) (render.V3, int) {
 	pos := render.V3{actor.World[12], actor.World[13], actor.World[14]}
 	if form := a.wv.transforms[id]; actor.Hidden && form != nil && form.actor != nil {
@@ -753,7 +761,7 @@ func (a *App) drawPlayerNames(w, h int) {
 				continue
 			}
 			name := actor.shape.Name
-			pos, offset := a.playerNameplateAnchor(e.ID, actor.character, actor.shape.Race, a.visiblyDead(e) || e.Sitting, e.Vehicle)
+			pos, offset := a.playerNameplateAnchor(e.ID, actor.character, actor.shape.Race, a.visiblyDead(e) || seatedPlate(actor.character, e.Sitting), e.Vehicle)
 			tint := white
 			if hasSlot && slot.Race/2 != e.Shape.Race/2 {
 				tint = ui.RGBColor(0xff0000)
@@ -804,7 +812,7 @@ func (a *App) drawPlayerNames(w, h int) {
 	}
 	// Your own plate is the nearest one and goes on top.
 	if hasSlot && v.self != nil && settings.OwnName {
-		pos, offset := a.playerNameplateAnchor(a.state.SelfID, v.self, slot.Race, a.state.Self.Dead && !a.deathHeld(a.state.SelfID) || a.state.Self.Sitting, a.state.Self.Vehicle)
+		pos, offset := a.playerNameplateAnchor(a.state.SelfID, v.self, slot.Race, a.state.Self.Dead && !a.deathHeld(a.state.SelfID) || seatedPlate(v.self, a.state.Self.Sitting), a.state.Self.Vehicle)
 		if v.selfGhost != nil && a.state.Self.Dead {
 			// Same split as other players: name on the body, full plate on the spirit.
 			label(slot.Name, pos, white, offset, playerPlate{}, "", "")
