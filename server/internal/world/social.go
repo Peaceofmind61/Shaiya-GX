@@ -177,14 +177,34 @@ func (s *Session) handleSocial(op packet.Opcode, p []byte) {
 		if target == 0 {
 			return
 		}
-		if err := db.RemoveSocial(s.char.ID, target, op == 0x220a); err != nil {
+		removed := false
+		var err error
+		if op == 0x2205 {
+			removed, err = db.RemoveFriends(s.char.ID, target)
+		} else {
+			err = db.RemoveSocial(s.char.ID, target, true)
+		}
+		if err != nil {
 			s.log.Printf("remove social: %v", err)
 			return
 		}
+
 		w := packet.New(op)
 		w.U32(target)
 		s.send(w.MustFinish(), "social removal")
 		s.sendSocial()
+		if op == 0x2205 && removed {
+			if other := FindPlayerByID(target); other != nil {
+				w := packet.New(0x2205)
+				w.U32(s.char.ID)
+				if err := other.Send(w.MustFinish(), "friend removal"); err != nil {
+					s.log.Printf("friend removal send: %v", err)
+				}
+				if other.owner != nil {
+					other.owner.socialRefresh.Store(true)
+				}
+			}
+		}
 	case 0x2209:
 		target, err := db.SocialCharacter(name())
 		if err != nil || target.ID == s.char.ID {
