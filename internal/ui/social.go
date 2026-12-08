@@ -102,6 +102,10 @@ func (p *SocialPanel) headerAt(page, x, y int) int {
 	return -1
 }
 
+// socialTextRise converts a native text y to GX's font origin: the native
+// rows put names at +0x70 where GX draws them at 104.
+const socialTextRise = 0x70 - 104
+
 // Native memo icon: 16x16 at (254, 110) on each 23px row (0x4f02e9).
 func socialMemoIconAt(x, y int) int {
 	if x >= 254 && x <= 270 && y >= 110 && y < 110+15*23 {
@@ -278,7 +282,7 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 	memoBox := [4]float32{0x1d / 255.0, 0x1f / 255.0, 0x24 / 255.0, 0xcd / 255.0}
 	if p.EditingMemo != 0 {
 		s.Draw(blank, float32(p.memoX), float32(p.memoY-18), 303, 13, 0, 0, 1, 1, memoBox)
-		f.Draw(s, p.Memo.Text+"|", p.memoX+5, p.memoY-11, white, 293)
+		f.Draw(s, p.Memo.Text+"|", p.memoX+5, p.memoY-11-socialTextRise, white, 293)
 		return
 	}
 	// Hovering a set memo icon shows the memo beside the pointer (0x4f0317).
@@ -290,6 +294,6 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 		width := len(memo) * 6
 		bx := max(0, p.mouseX-width)
 		s.Draw(blank, float32(bx), float32(p.mouseY-18), float32(width+3), 13, 0, 0, 1, 1, memoBox)
-		f.Draw(s, memo, bx+5, p.mouseY-11, white, width+3)
+		f.Draw(s, memo, bx+5, p.mouseY-11-socialTextRise, white, width+3)
 	}
 }
