@@ -98,7 +98,7 @@ func (p *ExchangePanel) UpdateTrade(in *platform.Input, w, h int) (confirm, ok, 
 	p.ok.OriginX, p.ok.OriginY = x, y
 	p.close.OriginX, p.close.OriginY = x, y
 	confirm = p.confirm.Update(in)
-	if p.ok.Tex != nil {
+	if !p.duel {
 		ok = p.ok.Update(in)
 	}
 	return confirm, ok, p.close.Update(in)
