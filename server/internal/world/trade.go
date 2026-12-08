@@ -416,11 +416,21 @@ func (s *Session) handleTradeReady(v uint8) {
 	}
 	t.mu.Lock()
 	t.offer(me.CharacterID).ready = v == 0
+	clearConfirm := v == 1 && (t.offerA.confirmed || t.offerB.confirmed)
+	if v == 1 {
+		t.offerA.confirmed, t.offerB.confirmed = false, false
+	}
 	done := t.offerA.ready && t.offerB.ready && t.offerA.confirmed && t.offerB.confirmed
 	t.mu.Unlock()
 	s.send(buildTradeReady(1, v == 1), "0x0A05 exchange ready (self)")
 	if partner != nil {
 		partner.Send(buildTradeReady(2, v == 1), "0x0A05 exchange ready (partner)")
+	}
+	if clearConfirm {
+		me.Send(buildTradeConfirm(3, false), "0x0A0A exchange confirmations cleared")
+		if partner != nil {
+			partner.Send(buildTradeConfirm(3, false), "0x0A0A exchange confirmations cleared")
+		}
 	}
 	if done && partner != nil {
 		queueTradeCommit(t)
@@ -439,6 +449,9 @@ func (s *Session) handleTradeConfirm(confirmed bool) {
 	}
 	partner := FindPlayerByID(t.partner(me.CharacterID))
 	t.mu.Lock()
+	if confirmed && !t.offer(me.CharacterID).ready {
+		confirmed = false
+	}
 	t.offer(me.CharacterID).confirmed = confirmed
 	done := t.offerA.ready && t.offerB.ready && t.offerA.confirmed && t.offerB.confirmed
 	t.mu.Unlock()

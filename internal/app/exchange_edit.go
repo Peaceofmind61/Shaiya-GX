@@ -26,9 +26,11 @@ func (a *App) confirmedExchange(p []byte) {
 	}
 	x, v := &a.state.Exchange, &a.exchange
 	switch proto.Op(p) {
-	case proto.ExchangeReady:
-		if update, err := proto.DecodeExchangeUpdate(p); err == nil && update.Kind == 3 && update.Value != 0 {
-			v.pending = false
+	case proto.ExchangeReady, proto.ExchangeConfirm:
+		if update, err := proto.DecodeExchangeUpdate(p); err == nil && (update.Kind == 3 || update.Kind == 1) {
+			if proto.Op(p) == proto.ExchangeReady && v.pendingKind == 1 || proto.Op(p) == proto.ExchangeConfirm && v.pendingKind == 2 || update.Kind == 3 && update.Value != 0 {
+				v.pending = false
+			}
 		}
 	case proto.ExchangeStart:
 		if x.Active {

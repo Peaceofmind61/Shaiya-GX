@@ -347,7 +347,7 @@ func (a *App) drawDuel(w, h int) {
 	if e := a.state.Entities[d.Opponent]; e != nil && e.Shape != nil && e.Shape.Name != "" {
 		name = e.Shape.Name
 	}
-	a.duelUI.Draw(a.sprites, a.font, w, h, name, "", d.OwnMoney, d.OtherMoney, d.OwnReady, d.OtherReady)
+	a.duelUI.Draw(a.sprites, a.font, w, h, name, "", d.OwnMoney, d.OtherMoney, d.OwnReady, d.OtherReady, false, false)
 	x, y := a.duelUI.Origin(w, h)
 	for side := 0; side < 2; side++ {
 		for i := 0; i < proto.ExchangeSlots; i++ {

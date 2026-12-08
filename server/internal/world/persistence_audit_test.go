@@ -522,3 +522,43 @@ func TestTradeOpposingFactionsOnMarketMap(t *testing.T) {
 		t.Fatal("cross-faction request did not start on map 42")
 	}
 }
+
+func TestTradeReadinessAndConfirmationAreSeparate(t *testing.T) {
+	a, b := auditTradePair(t)
+	a.char.PosX, a.char.PosZ, b.char.PosX, b.char.PosZ = 0, 0, 0, 0
+	a.syncPlayer()
+	b.syncPlayer()
+	startTrade(a.player, b.player)
+	tr := tradeFor(a.char.ID)
+	if tr == nil {
+		t.Fatal("trade did not start")
+	}
+	a.handleTradeConfirm(true)
+	tr.mu.Lock()
+	premature := tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if premature {
+		t.Fatal("confirmation accepted before OK")
+	}
+	a.handleTradeReady(0)
+	tr.mu.Lock()
+	ready, confirmed := tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if !ready || confirmed {
+		t.Fatal("OK did not leave confirmation independent")
+	}
+	a.handleTradeConfirm(true)
+	tr.mu.Lock()
+	confirmed = tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if !confirmed {
+		t.Fatal("confirmation not accepted after OK")
+	}
+	a.handleTradeReady(1)
+	tr.mu.Lock()
+	ready, confirmed = tr.offer(a.char.ID).ready, tr.offer(a.char.ID).confirmed
+	tr.mu.Unlock()
+	if ready || confirmed {
+		t.Fatal("undoing OK retained confirmation")
+	}
+}

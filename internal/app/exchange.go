@@ -13,6 +13,7 @@ import (
 type exchangeView struct {
 	inviteSerial, answerSerial, endSerial uint64
 	pending, desired                      bool
+	pendingKind                           uint8
 	quantity, moveNext                    *exchangeQuantity
 	move                                  *exchangeMove
 	moneyOpen, cancelSent                 bool
@@ -126,10 +127,10 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		v.pending, v.active = false, false
 		return false
 	}
-	if v.pending && x.OwnReady == v.desired && x.OwnConfirmed == v.desired {
+	if v.pending && (v.pendingKind == 1 && x.OwnReady == v.desired || v.pendingKind == 2 && x.OwnConfirmed == v.desired) {
 		v.pending = false
 	}
-	confirm, close := a.exchangeUI.Update(in, w, h)
+	readyClick, confirmClick, close := a.exchangeUI.UpdateTrade(in, w, h)
 	if close || in.CloseOnEscape() {
 		if err := a.world.Send(proto.ExchangeReadyPacket(2)); err != nil {
 			a.backToLoginID(12064)
@@ -164,23 +165,31 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		}
 		return true
 	}
-	if confirm && !v.pending && v.mutation == 0 && !v.cancelSent {
-		desired := !(x.OwnReady && x.OwnConfirmed)
-		ready := uint8(1)
-		if desired {
-			ready = 0
-		}
-		if err := a.world.Send(proto.ExchangeReadyPacket(ready)); err != nil {
-			a.backToLoginID(12066)
+	if !v.pending && v.mutation == 0 && !v.cancelSent {
+		if readyClick {
+			desired := !x.OwnReady
+			value := uint8(1)
+			if desired {
+				value = 0
+			}
+			if err := a.world.Send(proto.ExchangeReadyPacket(value)); err != nil {
+				a.backToLoginID(12066)
+				return true
+			}
+			v.pending, v.desired, v.pendingKind = true, desired, 1
 			return true
 		}
-		if err := a.world.Send(proto.ExchangeConfirmPacket(desired)); err != nil {
-			a.backToLoginID(12067)
+		if confirmClick && (x.OwnConfirmed || x.OwnReady) {
+			desired := !x.OwnConfirmed
+			if err := a.world.Send(proto.ExchangeConfirmPacket(desired)); err != nil {
+				a.backToLoginID(12067)
+				return true
+			}
+			v.pending, v.desired, v.pendingKind = true, desired, 2
 			return true
 		}
-		v.pending, v.desired = true, desired
-		return true
 	}
+
 	return panelPointer(in, x0, y0, ui.ExchangeWidth, ui.ExchangeHeight)
 }
 
@@ -210,7 +219,7 @@ func (a *App) drawExchange(w, h int) {
 	if a.state.Self.Shape != nil {
 		ownName = a.state.Self.Shape.Name
 	}
-	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, ownName, x.OwnMoney, x.OtherMoney, x.OwnReady && x.OwnConfirmed, x.OtherReady && x.OtherConfirmed)
+	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, ownName, x.OwnMoney, x.OtherMoney, x.OwnReady, x.OtherReady, x.OwnConfirmed, x.OtherConfirmed)
 	px, py := a.exchangeUI.Origin(w, h)
 	a.clearTooltipUnderPanel(px, py, ui.ExchangeWidth, ui.ExchangeHeight)
 	hoverAllowed := a.exchange.move == nil && !a.inventory.dragging && a.exchange.quantity == nil && !a.exchange.moneyOpen

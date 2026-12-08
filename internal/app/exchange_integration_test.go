@@ -137,15 +137,27 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	a1.worldControls(&platform.Input{MouseX: ex + dx2 + 1, MouseY: ey + dy2 + 1, Clicked: true}, 1024, 768)
 	pollA(func() bool { return a1.exchange.mutation == 0 && a.Exchange.Own[1].Item.Count == 1 })
 	waitB(func() bool { return b.Exchange.Other[0].Count == 0 && b.Exchange.Other[1].Count == 1 })
-	confirm := func(app *App) {
+	click := func(app *App, offX int) {
 		x, y := app.exchangeUI.Origin(1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 452, Pressed: true, MouseDown: true}, 1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 452, Clicked: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + offX, MouseY: y + 452, Pressed: true, MouseDown: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + offX, MouseY: y + 452, Clicked: true}, 1024, 768)
 	}
-	confirm(a1)
-	waitA(func() bool { return a.Exchange.OwnReady && a.Exchange.OwnConfirmed })
-	waitB(func() bool { return b.Exchange.OtherReady && b.Exchange.OtherConfirmed })
-	confirm(a2)
+	click(a1, 30)
+	waitA(func() bool { return a.Exchange.OwnReady })
+	waitB(func() bool { return b.Exchange.OtherReady })
+	if a.Exchange.OwnConfirmed || b.Exchange.OtherConfirmed {
+		t.Fatal("OK also confirmed the trade")
+	}
+	click(a1, 112)
+	waitA(func() bool { return a.Exchange.OwnConfirmed })
+	waitB(func() bool { return b.Exchange.OtherConfirmed })
+	click(a2, 30)
+	waitB(func() bool { return b.Exchange.OwnReady })
+	waitA(func() bool { return a.Exchange.OtherReady })
+	if b.Exchange.OwnConfirmed {
+		t.Fatal("second OK also confirmed the trade")
+	}
+	click(a2, 112)
 	waitA(func() bool { return !a.Exchange.Active && a.Exchange.EndSerial > 0 })
 	waitB(func() bool { return !b.Exchange.Active && b.Exchange.EndSerial > 0 })
 	if a.Exchange.EndResult != 0 || b.Exchange.EndResult != 0 {
