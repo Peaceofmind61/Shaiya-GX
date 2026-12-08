@@ -139,10 +139,11 @@ func TestPersonalMarketBetweenClients(t *testing.T) {
 	openBuyer := func() {
 		t.Helper()
 		buyer.state.Target = sst.SelfID
-		tx, ty := buyer.hud.TargetOrigin(w, h)
-		buyer.worldControls(&platform.Input{MouseX: tx + 30, MouseY: ty + 18, RightPressed: true, RightDown: true}, w, h)
+		if !buyer.openPlayerContext(sst.SelfID, contextMarket, 0, false, 300, 200, w, h) {
+			t.Fatal("seller menu did not open")
+		}
 		c := buyer.playerContext
-		actions := buyer.contextActions(sst.SelfID)
+		actions := buyer.menuActions(&c)
 		if !c.open || len(actions) == 0 || actions[0].label != "View market" {
 			t.Fatal("seller menu failed to offer View market")
 		}

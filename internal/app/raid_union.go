@@ -21,6 +21,7 @@ const (
 	contextClassic = iota
 	contextPortrait
 	contextUnion
+	contextMarket
 )
 
 // unionSlots is the slot -> member map the windows show; while a raid is
@@ -135,7 +136,17 @@ func (a *App) menuActions(c *playerContext) []contextAction {
 	case contextUnion:
 		return a.unionActions(c.slot)
 	}
-	return a.contextActions(c.id)
+	actions := a.contextActions(c.id)
+	if c.mode != contextMarket {
+		filtered := actions[:0]
+		for _, action := range actions {
+			if action.label != "View market" {
+				filtered = append(filtered, action)
+			}
+		}
+		actions = filtered
+	}
+	return actions
 }
 
 // unionMenuAt is the slot menu trigger: a right click over a union window.

@@ -46,3 +46,19 @@ func TestPlayerMenuFromTargetUsesNativeDistance(t *testing.T) {
 		t.Fatal("the menu stayed open after leaving range")
 	}
 }
+
+func TestEnemySellerMenuAvailableOnlyInMap42(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: 0}
+	a.state.Entities[2] = &game.Entity{ID: 2, Kind: game.KindUser, Shape: &proto.UserShape{ID: 2, Race: 2, Faction: 1, Name: "Seller"}, ShopTitle: "Goods"}
+	a.state.MapID = 1
+	if a.personalMarketSeller(2) != nil || len(a.contextActions(2)) != 0 {
+		t.Fatal("enemy market accessible outside map 42")
+	}
+	a.state.MapID = 42
+	actions := a.contextActions(2)
+	if len(actions) == 0 || actions[0].label != "View market" {
+		t.Fatalf("opposing market unavailable: %+v", actions)
+	}
+}

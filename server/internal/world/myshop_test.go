@@ -106,3 +106,27 @@ func TestMyShopSetupAndOpen(t *testing.T) {
 		t.Fatal("the market did not end")
 	}
 }
+
+func TestMarketBrowseAcrossFactionsOnlyOnMap42(t *testing.T) {
+	buyer := shopSession(42)
+	seller := shopSession(42)
+	buyer.player.CharacterID = 1
+	buyer.char.ID = 1
+	buyer.faction = 0
+	seller.player.CharacterID = 2
+	seller.player.owner = seller
+	seller.player.mapID = 42
+	seller.player.faction = 1
+	if !buyer.canBrowseShop(seller.player) {
+		t.Fatal("opposing market rejected on map 42")
+	}
+	buyer.char.MapID = 1
+	seller.player.mapID = 1
+	if buyer.canBrowseShop(seller.player) {
+		t.Fatal("opposing market permitted outside map 42")
+	}
+	seller.player.faction = 0
+	if !buyer.canBrowseShop(seller.player) {
+		t.Fatal("same-faction market rejected")
+	}
+}

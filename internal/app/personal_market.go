@@ -8,7 +8,6 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/itemtype"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
-	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -121,26 +120,6 @@ func (a *App) interactPersonalMarket(id uint32) bool {
 		a.updateActionApproach(&platform.Input{})
 	}
 	return true
-}
-
-// A destination click beside a seller counts as a shop interaction.
-func (a *App) personalMarketAt(point render.V3) uint32 {
-	const clickRadius = 2
-	best, seller := float32(clickRadius*clickRadius), uint32(0)
-	for id := range a.state.ShopSigns {
-		e := a.personalMarketSeller(id)
-		if e == nil {
-			continue
-		}
-		pos := a.visualEntityPosition(e)
-		delta := pos.Sub(point)
-		dist := delta.Dot(delta)
-		if (dist < best || dist == best && (seller == 0 || id < seller)) &&
-			a.wv.world.SegmentVisible(point.Add(render.V3{0, .5, 0}), pos.Add(render.V3{0, .5, 0})) {
-			best, seller = dist, id
-		}
-	}
-	return seller
 }
 
 func (a *App) personalMarketNotice(id int, args map[string]string) {

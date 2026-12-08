@@ -16,7 +16,7 @@ type playerContext struct {
 	heldLabel     string
 	open          bool
 	checkRange    bool
-	mode, slot    int // contextClassic, contextPortrait (own portrait) or contextUnion (a raid slot)
+	mode, slot    int // classic, portrait, union or left-click market menu
 }
 type contextAction struct {
 	label  string
@@ -44,7 +44,7 @@ func (a *App) contextActions(id uint32) []contextAction {
 	}
 	if !sameFaction && id != a.state.SelfID {
 		var actions []contextAction
-		if a.canViewPersonalMarket(id) {
+		if a.personalMarketSeller(id) != nil {
 			actions = append(actions, contextAction{label: "View market"})
 		}
 		if a.state.MapID == 42 {
@@ -58,7 +58,7 @@ func (a *App) contextActions(id uint32) []contextAction {
 		return actions
 	}
 	var out []contextAction
-	if a.canViewPersonalMarket(id) {
+	if a.personalMarketSeller(id) != nil {
 		out = append(out, contextAction{label: "View market"})
 	}
 	if sameFaction && id != a.state.SelfID {
@@ -168,7 +168,7 @@ func (a *App) performContextAction(id uint32, action contextAction) {
 		a.requestInspect(id)
 		return
 	case "View market":
-		a.viewPersonalMarket(id)
+		a.interactPersonalMarket(id)
 		return
 	case "Create union":
 		a.openUnionCreate()
@@ -228,7 +228,7 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 	c := &a.playerContext
 	if c.open {
 		actions := a.menuActions(c)
-		if len(actions) == 0 || c.checkRange && !a.playerContextInRange(c.id) || c.mode == contextClassic && a.state.Entities[c.id] == nil && a.state.Party.Member(c.id) == nil {
+		if len(actions) == 0 || c.checkRange && !a.playerContextInRange(c.id) || (c.mode == contextClassic || c.mode == contextMarket) && a.state.Entities[c.id] == nil && a.state.Party.Member(c.id) == nil {
 			c.open = false
 			return false
 		}
@@ -317,6 +317,10 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 			id, checkRange = picked, true
 		}
 	}
+	return a.openPlayerContext(id, mode, slot, checkRange, in.MouseX, in.MouseY, w, h)
+}
+
+func (a *App) openPlayerContext(id uint32, mode, slot int, checkRange bool, mx, my, w, h int) bool {
 	if checkRange && !a.playerContextInRange(id) {
 		return false
 	}
@@ -326,8 +330,8 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 		return false
 	}
 	width, height := ui.PlayerMenuSize(a.font, a.contextLabels(actions))
-	next.x, next.y, next.width, next.height, next.held, next.open = max(0, min(in.MouseX, w-width)), max(0, min(in.MouseY, h-height)), width, height, -1, true
-	*c = next
+	next.x, next.y, next.width, next.height, next.held, next.open = max(0, min(mx, w-width)), max(0, min(my, h-height)), width, height, -1, true
+	a.playerContext = next
 	return true
 }
 func (a *App) drawPlayerContext(w, h int) {

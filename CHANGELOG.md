@@ -7,7 +7,7 @@ This log records delivered changes and data-package updates. Client data is host
 - Spellbars use physical key presses. Either mouse button can use consumables and swap equipment from the bars.
 - Right-click equipment, linking hammers, and lapis to place them in the Link Lapis window. Dragging lapis uses the first available slot.
 - The minimap captures clicks only inside its controls. Quest markers remain visible at the edges of the expanded map. Approaching a target replaces the ground marker, NPCs hide the empty target frame, and click-to-move can attach to ladders.
-- Clicking a personal shop seller or nearby ground opens their shop. Browse full stack totals and confirm affordable quantities. The character gold cap is exactly 4,000,000,000.
+- Left-click a personal shop seller and select View market to open their shop. Browse full stack totals and confirm affordable quantities. The character gold cap is exactly 4,000,000,000.
 - Opening Gift Box keeps the Item Mall character preview visible. The personal shop notice reads “Capital city or Auction house.”
 - The classic `~ message` prefix sends Area chat. The local character faces the new direction immediately.
 - Auto-attacks resume against the same target after skill recovery, with the normal cancellation rules.

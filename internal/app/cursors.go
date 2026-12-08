@@ -34,8 +34,7 @@ func (a *App) LoadCursors(window *platform.Window) *platform.Cursors {
 }
 
 // Native 0x41fde0 picks the cursor every frame from what lies under the
-// pointer, in this order: a ground item (pickup), a hostile character or
-// monster (attack), an NPC (talk), otherwise the arrow. Its switch has no
+// pointer, in this order: a ground item (pickup), a monster (attack), an NPC (talk), otherwise the arrow. Its switch has no
 // path to the crosshair (07.png): no skill, approach or assignment state ever
 // selects it, so GX never shows it. Windows and the bottom UI keep the arrow.
 func (a *App) CursorIndex(w, h int) int {
@@ -135,15 +134,11 @@ func (a *App) pointerCursor(w, h int) (int, bool) {
 	}
 	if id := a.pickMob(in, w, h); id != 0 {
 		entity := a.state.Entities[id]
-		if entity.Kind == game.KindMob {
+		if entityCursor(entity) == 1 {
 			a.hoveredMob, a.hoveredMobX, a.hoveredMobY = id, in.MouseX, in.MouseY
+			return 1, false
 		}
-		if entity.Kind == game.KindUser && entity.Shape != nil {
-			if own, ok := a.selfSlot(); ok && own.Race/2 == entity.Shape.Race/2 {
-				return 0, false
-			}
-		}
-		return 1, false
+		return 0, false
 	}
 	if a.pickNPC(in, w, h) != 0 {
 		return 5, false
@@ -170,4 +165,12 @@ func (a *App) pickDepthVisibleAt(x, y, w, h int, depth float32, attackHover bool
 		return a.sprites.NameHoverVisibleAt(x, y, w, h, depth)
 	}
 	return a.sprites.NameVisibleAt(x, y, w, h, depth)
+}
+
+// Players retain the normal arrow, including enemies and duel opponents.
+func entityCursor(entity *game.Entity) int {
+	if entity != nil && entity.Kind == game.KindMob {
+		return 1
+	}
+	return 0
 }

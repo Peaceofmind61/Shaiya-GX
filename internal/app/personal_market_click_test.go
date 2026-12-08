@@ -17,9 +17,10 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/session"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
-func TestPersonalMarketOpensFromSellerAndNearbyGroundClicks(t *testing.T) {
+func TestPersonalMarketRequiresExplicitMenuAction(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -44,6 +45,7 @@ func TestPersonalMarketOpensFromSellerAndNearbyGroundClicks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer arc.Close()
+	a.assets = &scene.Assets{Arc: arc}
 	layout := &world.WLD{MapSize: 32, Heights: make([]uint16, 17*17)}
 	for i := range layout.Heights {
 		layout.Heights[i] = 10000
@@ -83,30 +85,74 @@ func TestPersonalMarketOpensFromSellerAndNearbyGroundClicks(t *testing.T) {
 	a.wv.pos = render.V3{16, 0, 15}
 	direct := clickAt(render.V3{16, 1, 20})
 	a.updateCombat(&direct, w, h)
+	if direct.Clicked || a.wv.travel || !a.playerContext.open || a.playerContext.id != sellerID || a.personalMarket.pending != 0 {
+		t.Fatal("left-clicking the seller did not open its menu without opening the shop")
+	}
+	actions := a.contextActions(sellerID)
+	if len(actions) == 0 || actions[0].label != "View market" {
+		t.Fatalf("shop action missing: %+v", actions)
+	}
+	mx, my := a.playerContext.x+10, a.playerContext.y+ui.PlayerMenuTextInset+5
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Pressed: true, MouseDown: true}, w, h)
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Clicked: true}, w, h)
 	expectMarketRequest()
-	if direct.Clicked || a.wv.travel {
-		t.Fatal("a nearby seller click started another world action")
+	if a.playerContext.open {
+		t.Fatal("menu did not close after selecting shop")
 	}
 
+	// Right-click may show the player menu, but cannot open a shop itself.
+	a.state.Target = sellerID
+	if !a.updatePlayerContext(&platform.Input{MouseX: 270, MouseY: 20, RightPressed: true}, w, h) || !a.playerContext.open || a.personalMarket.pending != 0 {
+		t.Fatal("right-click opened a market instead of only the player menu")
+	}
+	for _, action := range a.menuActions(&a.playerContext) {
+		if action.label == "View market" {
+			t.Fatal("right-click menu offered a market action")
+		}
+	}
+	a.updatePlayerContext(&platform.Input{Keys: []platform.Key{platform.KeyEscape}}, w, h)
+
+	// The same explicit left-click menu path works for the other faction in map 42.
+	a.state.SelfID = 1
+	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: 0}
+	a.state.MapID = 42
+	seller.Shape.Race, seller.Shape.Faction, seller.Shape.Name = 2, 1, "Enemy seller"
+	direct = clickAt(render.V3{16, 1, 20})
+	a.updateCombat(&direct, w, h)
+	if !a.playerContext.open || a.personalMarket.pending != 0 {
+		t.Fatal("map 42 opposing seller menu did not open")
+	}
+	actions = a.contextActions(sellerID)
+	if len(actions) == 0 || actions[0].label != "View market" {
+		t.Fatalf("map 42 market action missing: %+v", actions)
+	}
+	mx, my = a.playerContext.x+10, a.playerContext.y+ui.PlayerMenuTextInset+5
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Pressed: true, MouseDown: true}, w, h)
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Clicked: true}, w, h)
+	expectMarketRequest()
+
+	// Ordinary terrain clicks near a seller are movement, never shop requests.
 	a.wv.pos = render.V3{16, 0, 3}
 	ground := clickAt(render.V3{17.5, 0, 20})
 	a.moveToGround(&ground, w, h)
-	if ground.Clicked || !a.wv.travel || a.wv.approachTarget != sellerID || a.personalMarket.pending != 0 {
-		t.Fatal("clicking beside a distant seller did not queue a shop approach")
+	if !a.wv.travel || a.wv.approachTarget != 0 || a.personalMarket.pending != 0 {
+		t.Fatal("ground click incorrectly opened or approached a market")
+	}
+
+	// Approaching a distant seller begins only after choosing the menu action.
+	a.wv.travel = false
+	direct = clickAt(render.V3{16, 1, 20})
+	a.updateCombat(&direct, w, h)
+	if !a.playerContext.open || a.wv.approachTarget != 0 || a.personalMarket.pending != 0 {
+		t.Fatal("distant seller was contacted before menu selection")
+	}
+	mx, my = a.playerContext.x+10, a.playerContext.y+ui.PlayerMenuTextInset+5
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Pressed: true, MouseDown: true}, w, h)
+	a.updatePlayerContext(&platform.Input{MouseX: mx, MouseY: my, Clicked: true}, w, h)
+	if !a.wv.travel || a.wv.approachTarget != sellerID || a.personalMarket.pending != 0 {
+		t.Fatal("explicit market selection did not start approach")
 	}
 	a.wv.pos = a.wv.destination
 	a.updateActionApproach(&platform.Input{})
 	expectMarketRequest()
-	if a.wv.travel || a.wv.approachTarget != 0 {
-		t.Fatal("seller approach kept moving after opening the shop")
-	}
-
-	a.wv.pos = render.V3{16, 0, 3}
-	direct = clickAt(render.V3{16, 1, 20})
-	a.updateCombat(&direct, w, h)
-	seller.ShopTitle = ""
-	a.updateActionApproach(&platform.Input{})
-	if a.wv.travel || a.wv.approachTarget != 0 || a.personalMarket.pending != 0 {
-		t.Fatal("closing the shop did not cancel its queued approach")
-	}
 }
