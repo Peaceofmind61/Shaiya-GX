@@ -73,13 +73,13 @@ func (s *Session) fixedDamagePulse(def *db.SkillDef, x, y, z, reach float32) {
 		if !ok || md == nil || mobFriendly(md, s.faction) {
 			continue
 		}
-		SetMobAggro(ch.MapID, id, ch.ID)
+		s.addHitAggro(ch.MapID, id, 0)
 		r, ok := DamageMobFrom(ch.MapID, id, damage, ch.ID)
 		if !ok {
 			continue
 		}
 		s.lastCombatAt = time.Now()
-		AddMobAggro(ch.MapID, id, ch.ID, hitAggro(&stats, def.Aggro))
+		s.addHitAggro(ch.MapID, id, hitAggro(&stats, def.Aggro))
 		sendNear(ch.MapID, r.Mob.PosX, r.Mob.PosZ, CombatRadius,
 			buildMobPeriodicDamage(r.Mob.ID, def.SkillID, def.SkillLevel, uint16(min(r.DamageHP, 65535)), 0, 0), "0x0607 fire thorn damage")
 		s.resolveMobDamage(&r)

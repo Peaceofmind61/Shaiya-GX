@@ -197,7 +197,7 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	}
 	lapisDebuff := s.itemAttacking && def.TypeEffect == typeEffectDebuff
 	if !mob.returningHome {
-		SetMobAggro(ch.MapID, target, ch.ID)
+		s.addHitAggro(ch.MapID, target, 0)
 	}
 	s.lastCombatAt = time.Now()
 	var r MobDamageResult
@@ -210,7 +210,9 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 		miss = r.Mob.returningHome
 	}
 	if miss {
-		recordMobAIMiss(ch.MapID, mob.ID, ch.ID)
+		if !s.gmUntargetable() {
+			recordMobAIMiss(ch.MapID, mob.ID, ch.ID)
+		}
 		if lapisDebuff {
 			return true
 		}
@@ -225,7 +227,7 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	if !ok {
 		return false
 	}
-	AddMobAggro(ch.MapID, target, ch.ID, hitAggro(&stats, def.Aggro))
+	s.addHitAggro(ch.MapID, target, hitAggro(&stats, def.Aggro))
 	code := uint8(attackSuccessNormal)
 	if crit {
 		code = attackResultCritical
