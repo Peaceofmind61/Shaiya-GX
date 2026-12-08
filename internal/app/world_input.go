@@ -412,7 +412,7 @@ var personalSlots = map[int][]int{
 	12: {},                                                // updateInspect
 	13: {personalInventory},
 	14: {},                                               // updateDuel, drawn behind the stack
-	15: {},                                               // updateExchange
+	15: {personalExchange},                               // updateExchange
 	16: {},                                               // updateShop
 	17: {},                                               // updateQuestTracker
 	19: {layerHUD, layerTarget},                          // updateHUDPointer

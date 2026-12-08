@@ -226,6 +226,7 @@ func (a *App) placeExchangeBesideInventory(w, h int) {
 		a.inventory.servicePosition = ui.WindowPosition{}
 	}
 	a.raisePersonal(personalInventory)
+	a.raisePersonal(personalExchange)
 	ix, iy := a.inventoryUI.Origin(w, h)
 	x := ix - ui.ExchangeWidth
 	if x < 0 {

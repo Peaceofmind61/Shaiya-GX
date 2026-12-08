@@ -123,6 +123,7 @@ const (
 	personalParty    // party list, or the raid's side list (+0x36c, +0x370)
 	personalRaidGrid // the raid grid
 	personalUnion    // the 30-member union window (+0x368)
+	personalExchange // the trade window (+0x328)
 	layerHUD
 	layerTarget
 	layerMinimap
@@ -187,6 +188,9 @@ func (a *App) stackedFrames(w, h int) [stackedWindows]personalFrame {
 	}
 	if a.state == nil || a.wv == nil || a.worldUIHidden() {
 		return frames
+	}
+	if a.exchangeUI != nil && a.state.Exchange.Active {
+		frames[personalExchange] = personalFrame{&a.exchangeUI.Position, a.exchangeUI.Origin, ui.ExchangeWidth, ui.ExchangeHeight}
 	}
 	if a.partyUI != nil {
 		if p := &a.state.Party; p.Raid {
@@ -257,7 +261,7 @@ func (a *App) personalStack() *[stackedWindows]uint8 {
 		// Screen pieces start behind every window, as in Game.exe's list.
 		// The party windows sit behind the minimap there, options behind
 		// the other windows.
-		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, personalRaidGrid, personalParty, personalUnion, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalOptions, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
+		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, personalRaidGrid, personalParty, personalUnion, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalOptions, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild, personalExchange}
 		a.personalOrderSet = true
 	}
 	return &a.personalOrder
@@ -411,6 +415,8 @@ func (a *App) drawStacked(w, h int) {
 			}
 		case personalParty, personalRaidGrid, personalUnion:
 			a.drawPartyPart(window, w, h)
+		case personalExchange:
+			a.drawExchange(w, h)
 		case layerHUD:
 			if a.hud != nil {
 				a.hud.DrawPlayer(a.sprites, a.font, a.hudView)
