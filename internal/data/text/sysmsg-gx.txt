@@ -395,7 +395,6 @@
 12276		"This item cannot be used."
 12277		"The server refused the login (reason <v>)."
 12278		"<b> response timed out. Reconnect to refresh state."
-12286		"Ready"
 12287		"Press key"
 12288		"Common"
 12289		"Alpha"
