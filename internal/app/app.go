@@ -144,6 +144,7 @@ type App struct {
 	playerMenuUI                        *ui.PlayerMenu
 	duelUI                              *ui.ExchangePanel
 	duelMessage                         *ui.Message
+	promptMouseOwner                    *ui.Message
 	duel                                duelView
 	performance                         performanceHUD
 	deviceAPI                           string

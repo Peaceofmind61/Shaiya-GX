@@ -270,11 +270,8 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			}
 			return
 		}
-		if a.updateDuelInvite(in, w, h) {
-			if a.wv != nil && a.world != nil && a.state != nil {
-				a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}, dt)
-			}
-			return
+		if over := a.duelMessage != nil && a.duelMessage.Contains(in.MouseX, in.MouseY, w, h); a.updateDuelInvite(a.promptInput(in), w, h) {
+			in = a.promptPassThrough(in, a.duelMessage, over)
 		}
 		if a.updateGuildDuelInvite(in, w, h) {
 			if a.wv != nil && a.world != nil && a.state != nil {
@@ -301,18 +298,20 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			}
 			return
 		}
-		if a.updateExchangeInvite(in, w, h) {
-			if a.wv != nil && a.world != nil && a.state != nil {
-				a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}, dt)
-			}
-			return
+		if over := a.exchangeInvite != nil && a.exchangeInvite.Contains(in.MouseX, in.MouseY, w, h); a.updateExchangeInvite(a.promptInput(in), w, h) {
+			in = a.promptPassThrough(in, a.exchangeInvite, over)
 		}
-		if a.questConfirm != nil && a.questConfirm.Visible || a.questItemOffer.id != 0 {
+		if a.questItemOffer.id != 0 {
 			a.updateQuestLog(in, w, h)
 			if a.state != nil && a.wv != nil && a.world != nil {
 				a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}, dt)
 			}
 			return
+		}
+		if a.questConfirm != nil && a.questConfirm.Visible {
+			over := a.questConfirm.Contains(in.MouseX, in.MouseY, w, h)
+			a.updateQuestLog(a.promptInput(in), w, h)
+			in = a.promptPassThrough(in, a.questConfirm, over)
 		}
 		if a.blacksmith.quantity || a.gemConfirm != nil && a.gemConfirm.Visible || a.gateConfirm != nil && a.gateConfirm.Visible {
 			a.worldControls(in, w, h)
@@ -329,9 +328,12 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}, dt)
 			return
 		}
-		if a.shop.quantity == nil && (a.updateSummonPrompt(in, w, h) || a.updatePartyInvite(in, w, h)) {
+		if a.shop.quantity == nil && a.updateSummonPrompt(in, w, h) {
 			a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}, dt)
 			return
+		}
+		if over := a.partyMessage != nil && a.partyMessage.Contains(in.MouseX, in.MouseY, w, h); a.shop.quantity == nil && a.updatePartyInvite(a.promptInput(in), w, h) {
+			in = a.promptPassThrough(in, a.partyMessage, over)
 		}
 		if a.menuOpen && (a.menuPending || a.menuConfirm != nil && a.menuConfirm.Visible || a.gameMenu.DisplayPopupOpen() || a.gameMenu.BindingCapture()) {
 			controls := a.worldControls(in, w, h)
