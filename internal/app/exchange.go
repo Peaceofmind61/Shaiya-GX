@@ -15,6 +15,7 @@ type exchangeView struct {
 	pending, desired                      bool
 	quantity                              *exchangeQuantity
 	moneyOpen, cancelSent                 bool
+	active                                bool
 	mutation, slot                        uint8
 	deadline                              float64
 }
@@ -119,7 +120,7 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		}
 	}
 	if !x.Active {
-		v.pending = false
+		v.pending, v.active = false, false
 		return false
 	}
 	if v.pending && x.OwnReady == v.desired && x.OwnConfirmed == v.desired {
@@ -177,6 +178,20 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 	}
 	return panelPointer(in, x0, y0, ui.ExchangeWidth, ui.ExchangeHeight)
 }
+
+func (a *App) syncExchangePlacement(w, h int) {
+	if a.state == nil || a.exchangeUI == nil || a.inventoryUI == nil {
+		return
+	}
+	if !a.state.Exchange.Active {
+		a.exchange.active = false
+		return
+	}
+	if !a.exchange.active {
+		a.exchange.active = true
+		a.placeExchangeBesideInventory(w, h)
+	}
+}
 func (a *App) drawExchange(w, h int) {
 	if a.exchangeUI == nil || !a.state.Exchange.Active {
 		return
@@ -207,4 +222,25 @@ func (a *App) drawExchange(w, h int) {
 			}
 		}
 	}
+}
+
+// placeExchangeBesideInventory opens the inventory in front and puts the
+// trade window at its left, or at its right when there is no room, at the
+// inventory's height (0x491506..0x491563).
+func (a *App) placeExchangeBesideInventory(w, h int) {
+	if a.inventoryUI == nil || a.exchangeUI == nil {
+		return
+	}
+	if !a.inventory.open {
+		a.inventory.open = true
+		a.inventory.servicePosition = ui.WindowPosition{}
+	}
+	a.raisePersonal(personalInventory)
+	a.raisePersonal(personalExchange)
+	ix, iy := a.inventoryUI.Origin(w, h)
+	x := ix - ui.ExchangeWidth
+	if x < 0 && w-(ix+ui.InventoryWidth) > ix {
+		x = ix + ui.InventoryWidth
+	}
+	a.exchangeUI.Position.Move(x, iy, w, h, ui.ExchangeWidth, ui.ExchangeHeight)
 }
