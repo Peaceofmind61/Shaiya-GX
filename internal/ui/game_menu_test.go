@@ -226,3 +226,32 @@ func TestGraphicsDropdownsCloseOnLeaveAndSwitchDirectly(t *testing.T) {
 		t.Fatal("leaving the list kept it open")
 	}
 }
+
+func TestOptionsSurfaceIsFreeButControlsAreNot(t *testing.T) {
+	m, err := NewGameMenu(marketTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Open(MenuMain)
+	x, y := m.Origin(1024, 768)
+	if !m.FreeAt(x+20, y+60, 1024, 768) || !m.FreeAt(x+20, y+15, 1024, 768) {
+		t.Fatal("empty options surface does not move the window")
+	}
+	if m.FreeAt(x+70, y+mainButtonsY+3, 1024, 768) {
+		t.Fatal("a main page button moved the window")
+	}
+	if m.FreeAt(x-5, y+60, 1024, 768) {
+		t.Fatal("a press outside the window moved it")
+	}
+	m.Open(MenuSound)
+	x, y = m.Origin(1024, 768)
+	if m.FreeAt(x+100, y+106, 1024, 768) || m.FreeAt(x+40, y+290, 1024, 768) {
+		t.Fatal("a slider or check box moved the window")
+	}
+	m.CharSelect = true
+	m.Open(MenuMain)
+	x, y = m.Origin(1024, 768)
+	if m.FreeAt(x+20, y+60, 1024, 768) {
+		t.Fatal("the docked character-select options moved")
+	}
+}
