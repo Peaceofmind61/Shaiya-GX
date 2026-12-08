@@ -106,11 +106,13 @@ func (p *SocialPanel) headerAt(page, x, y int) int {
 // rows put names at +0x70 where GX draws them at 104.
 const socialTextRise = 0x70 - 104
 
-// Native memo icon: 16x16 at (254, 110) on each 23px row (0x4f02e9).
+// Center the 16px icon in each 23px contact row.
+const socialMemoY = 102
+
 func socialMemoIconAt(x, y int) int {
-	if x >= 254 && x <= 270 && y >= 110 && y < 110+15*23 {
-		row := (y - 110) / 23
-		if y-110-row*23 <= 16 {
+	if x >= 254 && x < 270 && y >= socialMemoY && y < socialMemoY+15*23 {
+		row := (y - socialMemoY) / 23
+		if y-socialMemoY-row*23 < 16 {
 			return row
 		}
 	}
@@ -263,7 +265,7 @@ func (p *SocialPanel) Draw(s render.QuadDrawer, f *Font, blank *render.Texture, 
 			if r.Memo != "" {
 				v = 0
 			}
-			s.Draw(p.memoIcon, float32(x+254), float32(y+110+i*23), 16, 16, 0, v, 1, v+.5, white)
+			s.Draw(p.memoIcon, float32(x+254), float32(y+socialMemoY+i*23), 16, 16, 0, v, 1, v+.5, white)
 		}
 		if page == 1 {
 			state := "Off"

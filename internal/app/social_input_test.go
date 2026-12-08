@@ -97,7 +97,7 @@ func TestSocialControlsSendPacketsWithoutDragging(t *testing.T) {
 		t.Fatal("Enter left the memo box open")
 	}
 	a.state.Social.Friends[43] = proto.SocialContact{ID: 43, Name: "Next"}
-	click(258, 125) // Bottom of first icon overlaps the next row's selection area.
+	click(258, 117) // Bottom pixel of the first icon stays in its row.
 	if a.social.selected != 42 || a.socialUI.EditingMemo != 42 {
 		t.Fatal("memo icon selected the next contact")
 	}

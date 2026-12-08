@@ -33,7 +33,7 @@ func TestLastMemoIconDoesNotStartWindowDrag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !p.ControlAt(1, 258, 110+14*23+15) {
+	if !p.ControlAt(1, 258, socialMemoY+14*23+15) {
 		t.Fatal("bottom of the last memo icon is not a control")
 	}
 }
