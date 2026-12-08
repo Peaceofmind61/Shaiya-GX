@@ -103,3 +103,23 @@ func TestExchangeAmbiguousRemovalPreservesBothOffers(t *testing.T) {
 		t.Fatal("ambiguous removal guessed ownership")
 	}
 }
+
+func TestExchangeRemovalIdentifiesSideWithMatchingSlots(t *testing.T) {
+	s := New()
+	s.Exchange.Own[0].Item = proto.ExchangeItem{Type: 1, Count: 1}
+	s.Exchange.Other[0] = proto.ExchangeItem{Type: 2, Count: 1}
+	s.MarkExchangeRemove(0)
+	w := proto.NewWriter(proto.ExchangeRemove)
+	w.Raw([]byte{1, 0})
+	if _, err := s.Apply(w.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if s.Exchange.Own[0].Item.Type != 0 || s.Exchange.Other[0].Type != 2 || s.Exchange.PendingRemove[0] || s.Exchange.Desync {
+		t.Fatal("own removal changed the other offer")
+	}
+	w = proto.NewWriter(proto.ExchangeRemove)
+	w.Raw([]byte{2, 0})
+	if _, err := s.Apply(w.Bytes()); err != nil || s.Exchange.Other[0].Type != 0 {
+		t.Fatalf("peer removal failed: %v", err)
+	}
+}

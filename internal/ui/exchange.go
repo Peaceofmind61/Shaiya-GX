@@ -9,10 +9,10 @@ import (
 const ExchangeWidth, ExchangeHeight = 200, 489
 
 type ExchangePanel struct {
-	Position       WindowPosition
-	frame          *render.Texture
-	confirm, close Button
-	duel           bool
+	Position                     WindowPosition
+	frame                        *render.Texture
+	confirm, otherConfirm, close Button
+	duel                         bool
 }
 
 func NewExchangePanel(t Textures) (*ExchangePanel, error) {
@@ -26,6 +26,8 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 	p := &ExchangePanel{frame: ld.get(frame), duel: frame == "1on1_battle.png"}
 	p.confirm = Button{Tex: ld.get("change_decision_button.png"), OffX: 67, OffY: 210, DrawW: 128, DrawH: 32, HitW: 65, HitH: 26, UV: [5]UV{{0, 0, .25, 1}, {.25, 0, .5, 1}, {.5, 0, .75, 1}, {.5, 0, .75, 1}, {.75, 0, 1, 1}}}
 	if !p.duel {
+		p.otherConfirm = p.confirm
+		p.otherConfirm.OffY = 210
 		p.confirm.OffY = 447
 	}
 	p.close = nativeClose(ld.get("talk1_close_button.png"), 174, 5)
@@ -79,10 +81,9 @@ func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownNa
 		f.Draw(s, ownName, x+100-f.Width(ownName)/2, y+299, white, 160)
 		f.Draw(s, fmt.Sprint(otherMoney), x+90, y+179, white, 90)
 		f.Draw(s, fmt.Sprint(ownMoney), x+90, y+416, white, 90)
-		other := p.confirm
-		other.OriginX, other.OriginY, other.OffY = x, y, 210
-		other.Toggle, other.Checked = true, otherReady
-		other.Draw(s)
+		p.otherConfirm.OriginX, p.otherConfirm.OriginY = x, y
+		p.otherConfirm.Toggle, p.otherConfirm.Checked = true, otherReady
+		p.otherConfirm.Draw(s)
 		p.confirm.Toggle, p.confirm.Checked = true, ready
 	}
 

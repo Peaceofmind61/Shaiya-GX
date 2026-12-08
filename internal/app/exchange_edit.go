@@ -7,6 +7,12 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
+type exchangeMove struct {
+	slot     uint8
+	x, y     int
+	dragging bool
+}
+
 type exchangeQuantity struct {
 	partner uint32
 	source  [2]uint8
@@ -34,7 +40,7 @@ func (a *App) confirmedExchange(p []byte) {
 		}
 	case proto.ExchangeEnd:
 		v.active = false
-		v.quantity = nil
+		v.quantity, v.moveNext, v.move = nil, nil, nil
 		v.moneyOpen = false
 		v.mutation = 0
 		v.cancelSent = false
@@ -42,9 +48,25 @@ func (a *App) confirmedExchange(p []byte) {
 		if offer, err := proto.DecodeExchangeOwnItem(p); err == nil && v.mutation == 1 && offer.Destination == v.slot {
 			v.mutation = 0
 		}
-	case proto.ExchangeAddDest:
-		if slot, _, err := proto.DecodeExchangePartnerItem(p); err == nil && v.mutation == 2 && slot == v.slot && !x.PendingRemove[slot] {
+	case proto.ExchangeRemove, proto.ExchangeAddDest:
+		var slot uint8
+		valid := false
+		if proto.Op(p) == proto.ExchangeRemove {
+			if u, err := proto.DecodeExchangeUpdate(p); err == nil && u.Kind == 1 {
+				slot, valid = u.Value, true
+			}
+		} else if n, _, err := proto.DecodeExchangePartnerItem(p); err == nil {
+			slot, valid = n, true
+		}
+		if valid && slot < proto.ExchangeSlots && v.mutation == 2 && slot == v.slot && !x.PendingRemove[slot] {
 			v.mutation = 0
+			if q := v.moveNext; q != nil {
+				v.moveNext = nil
+				item, ok := a.state.Inventory[q.source]
+				if ok && item.Type == q.item.Type && item.TypeID == q.item.TypeID && item.Count >= q.item.Count {
+					a.sendExchangeOffer(q.source, item, q.slot, q.item.Count)
+				}
+			}
 		}
 	case proto.ExchangeAddMoney:
 		if money, err := proto.DecodeExchangeMoney(p); err == nil && v.mutation == 3 && money.Kind == 1 {
@@ -82,6 +104,49 @@ func (a *App) sendExchangeOffer(source [2]uint8, item proto.InventoryItem, slot 
 	a.exchange.mutation, a.exchange.slot, a.exchange.deadline = 1, slot, a.clock+10
 }
 func (a *App) updateExchangeDrag(in *platform.Input, w, h int) bool {
+	if m := a.exchange.move; m != nil {
+		if absInt(in.MouseX-m.x) >= 4 || absInt(in.MouseY-m.y) >= 4 {
+			m.dragging = true
+		}
+		if !in.Clicked && in.MouseDown {
+			return true
+		}
+		a.exchange.move = nil
+		if !in.Clicked || !m.dragging || !a.state.Exchange.Active {
+			return true
+		}
+		x, y := a.exchangeUI.Origin(w, h)
+		dest, hit := ui.TradeHit(in.MouseX-x, in.MouseY-y)
+		if !a.exchangeCanEdit() {
+			return true
+		}
+		returnToBag := false
+		if !hit && a.inventory.open && a.inventoryUI != nil {
+			ix, iy := a.inventoryUI.Origin(w, h)
+			_, returnToBag = ui.InventoryHit(in.MouseX-ix, in.MouseY-iy, a.inventory.bag)
+		}
+		if !hit && !returnToBag || hit && (dest == int(m.slot) || a.state.Exchange.Own[dest].Item.Type != 0) {
+			return true
+		}
+		offer := a.state.Exchange.Own[m.slot]
+		item, ok := a.state.Inventory[offer.Source]
+		if !ok || offer.Item.Count == 0 || offer.Item.Count > item.Count {
+			return true
+		}
+		if err := a.world.Send(proto.ExchangeRemovePacket(m.slot)); err != nil {
+			a.backToLoginID(12065)
+			return true
+		}
+		a.state.MarkExchangeRemove(m.slot)
+		// Preserve the full inventory snapshot for validation when the removal arrives.
+		original := a.state.Inventory[offer.Source]
+		if !returnToBag {
+			a.exchange.moveNext = &exchangeQuantity{partner: a.state.Exchange.PartnerID, source: offer.Source, item: original, slot: uint8(dest)}
+			a.exchange.moveNext.item.Count = offer.Item.Count
+		}
+		a.exchange.mutation, a.exchange.slot, a.exchange.deadline = 2, m.slot, a.clock+10
+		return true
+	}
 	if a.exchangeUI == nil || a.state == nil || !a.state.Exchange.Active || !a.inventory.dragging || !in.Clicked {
 		return false
 	}

@@ -117,6 +117,20 @@ func (s *State) applyExchange(p []byte) error {
 			return fmt.Errorf("exchange offered unknown item %d/%d", v.Bag, v.Slot)
 		}
 		x.Own[v.Destination] = ExchangeOwnOffer{Source: [2]uint8{v.Bag, v.Slot}, Item: proto.ExchangeItem{Type: it.Type, TypeID: it.TypeID, Count: v.Count, Quality: it.Quality, Gems: it.Gems, Craft: it.Craft}}
+	case proto.ExchangeRemove:
+		v, err := proto.DecodeExchangeUpdate(p)
+		if err != nil {
+			return err
+		}
+		if v.Value >= proto.ExchangeSlots || (v.Kind != 1 && v.Kind != 2) {
+			return fmt.Errorf("invalid exchange removal %d/%d", v.Kind, v.Value)
+		}
+		if v.Kind == 1 {
+			x.Own[v.Value] = ExchangeOwnOffer{}
+			x.PendingRemove[v.Value] = false
+		} else {
+			x.Other[v.Value] = proto.ExchangeItem{}
+		}
 	case proto.ExchangeAddDest:
 		slot, it, err := proto.DecodeExchangePartnerItem(p)
 		if err != nil {

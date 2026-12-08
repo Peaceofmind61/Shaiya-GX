@@ -39,6 +39,21 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	a.write(add.MustFinish()[2:])
 	a.until(packet.ExchangeAdd, seenA)
 	b.until(packet.ExchangeAddDest, seenB)
+	a.write(msg(packet.ExchangeRemove, 0))
+	if p := a.until(packet.ExchangeRemove, seenA); len(p) != 4 || p[2] != 1 || p[3] != 0 {
+		t.Fatalf("own removal: %x", p)
+	}
+	if p := b.until(packet.ExchangeRemove, seenB); len(p) != 4 || p[2] != 2 || p[3] != 0 {
+		t.Fatalf("peer removal: %x", p)
+	}
+	add = packet.New(packet.ExchangeAdd)
+	add.U8(1)
+	add.U8(23)
+	add.Count(7)
+	add.U8(1)
+	a.write(add.MustFinish()[2:])
+	a.until(packet.ExchangeAdd, seenA)
+	b.until(packet.ExchangeAddDest, seenB)
 	a.write(msg(packet.ExchangeAddMoney, le(100)...))
 	a.until(packet.ExchangeAddMoney, seenA)
 	b.until(packet.ExchangeAddMoney, seenB)

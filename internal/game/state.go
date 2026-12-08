@@ -659,7 +659,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		if err := s.applyDuel(p); err != nil {
 			return fail(err)
 		}
-	case proto.ExchangeRequest, proto.ExchangeAnswer, proto.ExchangeStart, proto.ExchangeEnd, proto.ExchangeReady, proto.ExchangeAdd, proto.ExchangeAddDest, proto.ExchangeAddMoney, proto.ExchangeConfirm:
+	case proto.ExchangeRequest, proto.ExchangeAnswer, proto.ExchangeStart, proto.ExchangeEnd, proto.ExchangeReady, proto.ExchangeAdd, proto.ExchangeRemove, proto.ExchangeAddDest, proto.ExchangeAddMoney, proto.ExchangeConfirm:
 		if err := s.applyExchange(p); err != nil {
 			return fail(err)
 		}

@@ -210,7 +210,6 @@
 12069		"Finish the current duel before trading."
 12070		"Trade completed."
 12071		"Trade cancelled."
-12072		"Ask the other player to clear the matching slot before removing this item."
 12073		"Unable to cancel ambiguous trade."
 12074		"Unable to offer item."
 12075		"Unable to offer gold."

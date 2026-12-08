@@ -141,6 +141,7 @@ func (s *Session) commitMovement() {
 	m := &s.movement
 	s.char.PosX, s.char.PosY, s.char.PosZ = m.pos[0], m.pos[1], m.pos[2]
 	s.syncPlayer()
+	cancelDistantTrade(s.player)
 }
 
 func (s *Session) correctMovement(reason string) {

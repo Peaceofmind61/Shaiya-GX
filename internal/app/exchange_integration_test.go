@@ -53,13 +53,9 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	waitA(func() bool { e := a.Entities[b.SelfID]; return e != nil && e.Kind == game.KindUser && e.Shape != nil })
 	waitB(func() bool { e := b.Entities[a.SelfID]; return e != nil && e.Kind == game.KindUser })
 	a.Target = b.SelfID
-	a1.worldControls(&platform.Input{MouseX: 300, MouseY: 20, RightPressed: true, RightDown: true}, 1024, 768)
-	if !a1.playerContext.open {
-		t.Fatal("player context menu did not open")
+	if !a1.exchangeCommand("/trade") {
+		t.Fatal("trade command was not handled")
 	}
-	cx, cy := a1.playerContext.x, a1.playerContext.y
-	a1.worldControls(&platform.Input{MouseX: cx + 10, MouseY: cy + ui.PlayerMenuTextInset + contextRowHeight + 5, Pressed: true, MouseDown: true}, 1024, 768)
-	a1.worldControls(&platform.Input{MouseX: cx + 10, MouseY: cy + ui.PlayerMenuTextInset + contextRowHeight + 5, Clicked: true}, 1024, 768)
 	waitB(func() bool { return b.Exchange.InviteID == a.SelfID })
 	if !a2.updateExchangeInvite(&platform.Input{}, 1024, 768) || !a2.exchangeInvite.Visible {
 		t.Fatal("trade invitation not shown")
@@ -72,6 +68,7 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	}
 	a1.inventory.open = true
 	a1.inventory.bag = key[0]
+	a1.syncExchangePlacement(1024, 768)
 	ix, iy := a1.inventoryUI.Origin(1024, 768)
 	sx, sy, _, ok := ui.InventoryCell(key[0], key[1])
 	if !ok {
@@ -134,6 +131,12 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	waitB(func() bool { return b.Exchange.Other[0].Count == 0 })
 	offer()
 	waitB(func() bool { return b.Exchange.Other[0].Count == 1 })
+	dx2, dy2, _ := ui.TradeCell(0, 1)
+	a1.worldControls(&platform.Input{MouseX: ex + dx + 1, MouseY: ey + dy + 1, Pressed: true, MouseDown: true}, 1024, 768)
+	a1.worldControls(&platform.Input{MouseX: ex + dx2 + 1, MouseY: ey + dy2 + 1, MouseDown: true}, 1024, 768)
+	a1.worldControls(&platform.Input{MouseX: ex + dx2 + 1, MouseY: ey + dy2 + 1, Clicked: true}, 1024, 768)
+	pollA(func() bool { return a1.exchange.mutation == 0 && a.Exchange.Own[1].Item.Count == 1 })
+	waitB(func() bool { return b.Exchange.Other[0].Count == 0 && b.Exchange.Other[1].Count == 1 })
 	confirm := func(app *App) {
 		x, y := app.exchangeUI.Origin(1024, 768)
 		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 452, Pressed: true, MouseDown: true}, 1024, 768)

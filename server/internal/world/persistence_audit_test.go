@@ -453,3 +453,25 @@ func TestTradeKeepsSingleActivePair(t *testing.T) {
 		t.Fatal("stale cancellation changed the current trade")
 	}
 }
+
+func TestTradeMovementCancelsOnlyBeyondRange(t *testing.T) {
+	a, b := auditTradePair(t)
+	a.char.PosX, a.char.PosZ = 0, 0
+	b.char.PosX, b.char.PosZ = 0, 0
+	a.syncPlayer()
+	b.syncPlayer()
+	startTrade(a.player, b.player)
+	if tradeFor(a.char.ID) == nil {
+		t.Fatal("trade did not start")
+	}
+	a.movement.pos[0] = 10
+	a.commitMovement()
+	if tradeFor(a.char.ID) == nil {
+		t.Fatal("canceled at ten units")
+	}
+	a.movement.pos[0] = 10.01
+	a.commitMovement()
+	if tradeFor(a.char.ID) != nil || tradeFor(b.char.ID) != nil {
+		t.Fatal("trade survived excess distance")
+	}
+}

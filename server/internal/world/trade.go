@@ -14,6 +14,9 @@ import (
 
 const tradeSlots = 8
 
+// ps_game CUser movement cancels an active exchange beyond 10 planar units.
+const tradeRange = 10
+
 type offeredItem struct {
 	Item  db.Item
 	Count uint16
@@ -150,8 +153,31 @@ func tradePeersEligible(a, b *ConnectedPlayer) bool {
 	return a != b && a.canSee(b) && b.canSee(a) && a.MapID() == b.MapID() && a.Faction() == b.Faction()
 }
 
+func tradeInRange(a, b *ConnectedPlayer) bool {
+	ax, az := a.PositionXZ()
+	bx, bz := b.PositionXZ()
+	return DistanceXZ(ax, az, bx, bz) <= tradeRange
+}
+
+func cancelDistantTrade(me *ConnectedPlayer) {
+	if me == nil {
+		return
+	}
+	t := tradeFor(me.CharacterID)
+	if t == nil {
+		return
+	}
+	partner := FindPlayerByID(t.partner(me.CharacterID))
+	if partner == nil || tradeInRange(me, partner) || !endTrade(t) {
+		return
+	}
+	me.Send(tradePacket(packet.ExchangeEnd, 2), "0x0A04 exchange distance (moving player)")
+	partner.Send(tradePacket(packet.ExchangeEnd, 3), "0x0A04 exchange distance (partner)")
+}
+
 func startTrade(a, b *ConnectedPlayer) {
-	if !tradePeersEligible(a, b) {
+	if !tradePeersEligible(a, b) || !tradeInRange(a, b) {
+		a.Send(tradePacket(packet.ExchangeAnswer, 1), "0x0A02 exchange out of range")
 		return
 	}
 	t := &tradeSession{a: a.CharacterID, b: b.CharacterID}
@@ -181,6 +207,10 @@ func (s *Session) handleTradeRequest(target uint32) {
 	// that is not trading.
 	other := FindPlayerByID(target)
 	if other == nil || !tradePeersEligible(me, other) || tradeFor(target) != nil {
+		return
+	}
+	if !tradeInRange(me, other) {
+		me.Send(tradePacket(packet.ExchangeAnswer, 1), "0x0A02 exchange out of range")
 		return
 	}
 	tradeMu.Lock()
@@ -334,9 +364,9 @@ func (s *Session) handleTradeRemove(dest uint8) {
 	if !ok {
 		return
 	}
-	s.send(buildTradeAddDest(dest, nil), "0x0A09 exchange remove (self)")
+	s.send(tradePacket(packet.ExchangeRemove, 1, dest), "0x0A07 exchange remove (self)")
 	if partner != nil {
-		partner.Send(buildTradeAddDest(dest, nil), "0x0A09 exchange remove (partner)")
+		partner.Send(tradePacket(packet.ExchangeRemove, 2, dest), "0x0A07 exchange remove (partner)")
 	}
 }
 
@@ -565,7 +595,7 @@ func (s *Session) finalizeTrade(trade *tradeSession, partner *ConnectedPlayer) {
 	if refresh := partner.TakeTradeRefresh(); refresh != nil {
 		other.applyTradeRefresh(refresh)
 	}
-	if !tradePeersEligible(me, partner) || !offerValid(s.items, &mine, s.char.Money) || !offerValid(other.items, &theirs, other.char.Money) || !offerFits(other.items, &mine) || !offerFits(s.items, &theirs) {
+	if !tradePeersEligible(me, partner) || !tradeInRange(me, partner) || !offerValid(s.items, &mine, s.char.Money) || !offerValid(other.items, &theirs, other.char.Money) || !offerFits(other.items, &mine) || !offerFits(s.items, &theirs) {
 		cancel(fmt.Errorf("offer no longer valid"))
 		return
 	}

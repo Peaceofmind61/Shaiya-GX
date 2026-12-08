@@ -13,7 +13,8 @@ import (
 type exchangeView struct {
 	inviteSerial, answerSerial, endSerial uint64
 	pending, desired                      bool
-	quantity                              *exchangeQuantity
+	quantity, moveNext                    *exchangeQuantity
+	move                                  *exchangeMove
 	moneyOpen, cancelSent                 bool
 	active                                bool
 	mutation, slot                        uint8
@@ -104,7 +105,9 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		v.endSerial = x.EndSerial
 		v.pending = false
 		if x.EndSerial > 0 {
-			if x.EndResult == 0 {
+			if x.EndResult == 3 {
+				a.systemMessage(3, 240, nil)
+			} else if x.EndResult == 0 {
 				if a.msg.Get(211) != "" {
 					a.systemMessage(3, 211, nil)
 				} else {
@@ -134,13 +137,15 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		return true
 	}
 	x0, y0 := a.exchangeUI.Origin(w, h)
+	if in.Pressed {
+		if slot, hit := ui.TradeHit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 && a.exchangeCanEdit() {
+			v.move = &exchangeMove{slot: uint8(slot), x: in.MouseX, y: in.MouseY}
+			return true
+		}
+	}
 	if in.RightPressed {
 		if slot, hit := ui.TradeHit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 {
 			if !a.exchangeCanEdit() {
-				return true
-			}
-			if x.Other[slot].Type != 0 {
-				a.questMessageID(12072)
 				return true
 			}
 			if err := a.world.Send(proto.ExchangeRemovePacket(uint8(slot))); err != nil {
@@ -152,7 +157,7 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if in.Clicked && in.MouseX >= x0+87 && in.MouseX < x0+182 && in.MouseY >= y0+412 && in.MouseY < y0+434 && a.exchangeMoney != nil {
+	if in.Clicked && in.MouseX >= x0+55 && in.MouseX < x0+182 && in.MouseY >= y0+412 && in.MouseY < y0+434 && a.exchangeMoney != nil {
 		if a.exchangeCanEdit() {
 			v.moneyOpen = true
 			a.exchangeMoney.Open(w, h, x.OwnMoney)
@@ -224,6 +229,12 @@ func (a *App) drawExchange(w, h int) {
 				text := fmt.Sprint(it.Count)
 				a.font.Draw(a.sprites, text, px+cx+32-a.font.Width(text), py+cy+18, white, 32)
 			}
+		}
+	}
+	if m := a.exchange.move; m != nil && m.dragging {
+		offer := x.Own[m.slot].Item
+		if d := a.itemsItem(offer.Type, offer.TypeID); d != nil {
+			a.drawItemIcon(d, a.lastMouseX-16, a.lastMouseY-16, 32, white, &proto.InventoryItem{Type: offer.Type, TypeID: offer.TypeID, Gems: offer.Gems})
 		}
 	}
 }
