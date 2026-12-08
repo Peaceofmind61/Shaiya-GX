@@ -13,6 +13,7 @@ import (
 type exchangeView struct {
 	inviteSerial, answerSerial, endSerial uint64
 	pending, desired                      bool
+	pendingReady                          bool // the pending answer is OK (0x0A05), not Confirm
 	quantity                              *exchangeQuantity
 	moneyOpen, cancelSent                 bool
 	active                                bool
@@ -127,10 +128,10 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 		v.active = true
 		a.placeExchangeBesideInventory(w, h)
 	}
-	if v.pending && x.OwnReady == v.desired && x.OwnConfirmed == v.desired {
+	if v.pending && (v.pendingReady && x.OwnReady == v.desired || !v.pendingReady && x.OwnConfirmed == v.desired) {
 		v.pending = false
 	}
-	confirm, close := a.exchangeUI.Update(in, w, h)
+	confirm, ok, close := a.exchangeUI.UpdateTrade(in, w, h)
 	if close || in.CloseOnEscape() {
 		if err := a.world.Send(proto.ExchangeReadyPacket(2)); err != nil {
 			a.backToLoginID(12064)
@@ -139,7 +140,7 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 	}
 	x0, y0 := a.exchangeUI.Origin(w, h)
 	if in.RightPressed {
-		if slot, hit := ui.ExchangeHit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 {
+		if slot, hit := a.exchangeUI.Hit(in.MouseX-x0, in.MouseY-y0); hit && x.Own[slot].Item.Type != 0 {
 			if !a.exchangeCanEdit() {
 				return true
 			}
@@ -156,28 +157,34 @@ func (a *App) updateExchange(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if in.Clicked && in.MouseX >= x0+87 && in.MouseX < x0+182 && in.MouseY >= y0+175 && in.MouseY < y0+197 && a.exchangeMoney != nil {
+	if my := y0 + a.exchangeUI.OwnMoneyY(); in.Clicked && in.MouseX >= x0+87 && in.MouseX < x0+182 && in.MouseY >= my && in.MouseY < my+22 && a.exchangeMoney != nil {
 		if a.exchangeCanEdit() {
 			v.moneyOpen = true
 			a.exchangeMoney.Open(w, h, x.OwnMoney)
 		}
 		return true
 	}
+	// Confirm toggles the own confirmation (0x51304d); OK answers only once
+	// both sides confirmed and toggles readiness, 0 meaning ready (0x513077).
 	if confirm && !v.pending && v.mutation == 0 && !v.cancelSent {
-		desired := !(x.OwnReady && x.OwnConfirmed)
-		ready := uint8(1)
-		if desired {
-			ready = 0
+		desired := !x.OwnConfirmed
+		if err := a.world.Send(proto.ExchangeConfirmPacket(desired)); err != nil {
+			a.backToLoginID(12067)
+			return true
+		}
+		v.pending, v.desired, v.pendingReady = true, desired, false
+		return true
+	}
+	if ok && x.OwnConfirmed && x.OtherConfirmed && !v.pending && v.mutation == 0 && !v.cancelSent {
+		ready := uint8(0)
+		if x.OwnReady {
+			ready = 1
 		}
 		if err := a.world.Send(proto.ExchangeReadyPacket(ready)); err != nil {
 			a.backToLoginID(12066)
 			return true
 		}
-		if err := a.world.Send(proto.ExchangeConfirmPacket(desired)); err != nil {
-			a.backToLoginID(12067)
-			return true
-		}
-		v.pending, v.desired = true, desired
+		v.pending, v.desired, v.pendingReady = true, !x.OwnReady, true
 		return true
 	}
 	return panelPointer(in, x0, y0, ui.ExchangeWidth, ui.ExchangeHeight)
@@ -191,12 +198,13 @@ func (a *App) drawExchange(w, h int) {
 	if e := a.state.Entities[x.PartnerID]; e != nil && e.Shape != nil && e.Shape.Name != "" {
 		name = e.Shape.Name
 	}
-	a.exchangeUI.Draw(a.sprites, a.font, w, h, name, x.OwnMoney, x.OtherMoney, x.OwnReady && x.OwnConfirmed, x.OtherReady && x.OtherConfirmed)
+	a.exchangeUI.DrawTrade(a.sprites, a.font, w, h, name, a.hudView.Name, x.OwnMoney, x.OtherMoney,
+		ui.TradeLights{OwnConfirmed: x.OwnConfirmed, OwnReady: x.OwnReady, OtherConfirmed: x.OtherConfirmed, OtherReady: x.OtherReady})
 	px, py := a.exchangeUI.Origin(w, h)
 	for side := 0; side < 2; side++ {
 		for i := 0; i < proto.ExchangeSlots; i++ {
 			it := x.Other[i]
-			if side == 0 {
+			if side == a.exchangeUI.OwnSide() {
 				it = x.Own[i].Item
 			}
 			if it.Type == 0 || it.Count == 0 {

@@ -208,7 +208,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 				return false, false
 			}
 			x, y := a.exchangeUI.Origin(w, h)
-			if startFrame(&a.exchangeUI.Position, x, y, ui.ExchangeWidth, ui.ExchangeHeight, frameFree(a.exchangeUI, x, y, func(rx, ry int) bool { _, ok := ui.ExchangeHit(rx, ry); return ok })) {
+			if startFrame(&a.exchangeUI.Position, x, y, ui.ExchangeWidth, ui.ExchangeHeight, frameFree(a.exchangeUI, x, y, func(rx, ry int) bool { _, ok := a.exchangeUI.Hit(rx, ry); return ok })) {
 				return true, true
 			}
 			return pointInside(in, x, y, ui.ExchangeWidth, ui.ExchangeHeight), false

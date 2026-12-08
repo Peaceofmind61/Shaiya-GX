@@ -78,7 +78,7 @@ func TestExchangeAgainstRapture(t *testing.T) {
 		t.Fatal("fixture outside inventory")
 	}
 	ex, ey := a1.exchangeUI.Origin(1024, 768)
-	dx, dy, _ := ui.ExchangeCell(0, 0)
+	dx, dy, _ := ui.ExchangeCell(a1.exchangeUI.OwnSide(), 0)
 	pollA := func(cond func() bool) {
 		t.Helper()
 		deadline := time.Now().Add(8 * time.Second)
@@ -115,8 +115,9 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	if count(a) != countA || count(b) != countB {
 		t.Fatal("offer changed inventory before confirmation")
 	}
-	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 180, Pressed: true, MouseDown: true}, 1024, 768)
-	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + 180, Clicked: true}, 1024, 768)
+	money := a1.exchangeUI.OwnMoneyY() + 5
+	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + money, Pressed: true, MouseDown: true}, 1024, 768)
+	a1.worldControls(&platform.Input{MouseX: ex + 95, MouseY: ey + money, Clicked: true}, 1024, 768)
 	if !a1.exchange.moneyOpen {
 		t.Fatal("money dialog missing")
 	}
@@ -134,15 +135,26 @@ func TestExchangeAgainstRapture(t *testing.T) {
 	waitB(func() bool { return b.Exchange.Other[0].Count == 0 })
 	offer()
 	waitB(func() bool { return b.Exchange.Other[0].Count == 1 })
-	confirm := func(app *App) {
+	// Confirm (28, 446) first on both sides, then OK (105, 446).
+	press := func(app *App, bx int) {
 		x, y := app.exchangeUI.Origin(1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 215, Pressed: true, MouseDown: true}, 1024, 768)
-		app.updateExchange(&platform.Input{MouseX: x + 70, MouseY: y + 215, Clicked: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + bx + 10, MouseY: y + 456, Pressed: true, MouseDown: true}, 1024, 768)
+		app.updateExchange(&platform.Input{MouseX: x + bx + 10, MouseY: y + 456, Clicked: true}, 1024, 768)
 	}
-	confirm(a1)
-	waitA(func() bool { return a.Exchange.OwnReady && a.Exchange.OwnConfirmed })
-	waitB(func() bool { return b.Exchange.OtherReady && b.Exchange.OtherConfirmed })
-	confirm(a2)
+	press(a1, 28)
+	waitA(func() bool { return a.Exchange.OwnConfirmed })
+	waitB(func() bool { return b.Exchange.OtherConfirmed })
+	press(a1, 105)
+	if a.Exchange.OwnReady {
+		t.Fatal("OK answered before both sides confirmed")
+	}
+	press(a2, 28)
+	waitA(func() bool { return a.Exchange.OtherConfirmed })
+	waitB(func() bool { return b.Exchange.OwnConfirmed })
+	press(a1, 105)
+	waitA(func() bool { return a.Exchange.OwnReady })
+	waitB(func() bool { return b.Exchange.OtherReady })
+	press(a2, 105)
 	waitA(func() bool { return !a.Exchange.Active && a.Exchange.EndSerial > 0 })
 	waitB(func() bool { return !b.Exchange.Active && b.Exchange.EndSerial > 0 })
 	if a.Exchange.EndResult != 0 || b.Exchange.EndResult != 0 {
@@ -204,7 +216,7 @@ func TestExchangeDeclineEditAndCancelAgainstRapture(t *testing.T) {
 	waitB(func() bool { return b.Exchange.Own[0].Item.Count == 1 })
 	waitA(func() bool { return a.Exchange.Other[0].Count == 1 })
 	x, y := a1.exchangeUI.Origin(1024, 768)
-	cx, cy, _ := ui.ExchangeCell(0, 0)
+	cx, cy, _ := ui.ExchangeCell(a1.exchangeUI.OwnSide(), 0)
 	a1.worldControls(&platform.Input{MouseX: x + cx + 1, MouseY: y + cy + 1, RightPressed: true, RightDown: true}, 1024, 768)
 	if a1.exchange.mutation != 0 || a.Exchange.Own[0].Item.Count != 1 || !a.Exchange.Active {
 		t.Fatal("unsafe removal was not blocked")

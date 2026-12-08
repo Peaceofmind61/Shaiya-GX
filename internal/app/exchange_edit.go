@@ -89,7 +89,7 @@ func (a *App) updateExchangeDrag(in *platform.Input, w, h int) bool {
 		return false
 	}
 	x, y := a.exchangeUI.Origin(w, h)
-	slot, hit := ui.ExchangeHit(in.MouseX-x, in.MouseY-y)
+	slot, hit := a.exchangeUI.Hit(in.MouseX-x, in.MouseY-y)
 	if !hit {
 		return false
 	}
