@@ -165,7 +165,17 @@ func (a *App) updateChat(in *platform.Input) bool {
 				channel = selectedChannel
 			}
 			if !channelCommand {
+				before := channel
 				channel, text = chatPrefix(channel, strings.TrimLeftFunc(a.chatInput.Text, unicode.IsSpace))
+				// A channel prefix also selects that channel for the next
+				// message, as in the original: "$ text" leaves Trade chosen.
+				if channel != before && a.chatUI != nil && (text != "" || len(slots) > 0) {
+					if a.raidOnce {
+						a.raidReturn = channel
+					} else {
+						a.chatUI.Channel = channel
+					}
+				}
 			}
 			if text == "" && len(slots) == 0 {
 				a.chatOpen = false

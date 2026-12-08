@@ -164,11 +164,18 @@ func TestChatPrefixesSendToClassicChannels(t *testing.T) {
 		{"@hello", "hello", proto.ChatParty},
 		{"hello ~", "hello ~", proto.ChatNormal},
 	} {
+		a.chatUI.Channel = proto.ChannelNormal
 		a.updateChat(enter)
 		a.updateChat(&platform.Input{Chars: []rune(tc.text)})
 		a.updateChat(enter)
-		if a.chatOpen || a.chatUI.Channel != proto.ChannelNormal {
-			t.Fatalf("%q changed the selected channel or left the composer open", tc.text)
+		// The prefix's channel stays selected for the next message.
+		want := map[proto.Opcode]uint8{proto.ChatMap: proto.ChannelArea, proto.ChatParty: proto.ChannelParty,
+			proto.ChatGuild: proto.ChannelGuild, proto.ChatWorld: proto.ChannelTrade}[tc.op]
+		if want == 0 {
+			want = proto.ChannelNormal
+		}
+		if a.chatOpen || a.chatUI.Channel != want {
+			t.Fatalf("%q left channel %d selected (want %d) or left the composer open", tc.text, a.chatUI.Channel, want)
 		}
 		if tc.op == 0 {
 			continue // An unexpected packet will be read by the next case.
@@ -177,11 +184,54 @@ func TestChatPrefixesSendToClassicChannels(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := netx.ReadFrame(reader)
-		want := proto.NewWriter(tc.op)
-		want.Text(tc.body)
-		if err != nil || !bytes.Equal(got, want.Bytes()) {
-			t.Fatalf("%q sent %x (%v), want %x", tc.text, got, err, want.Bytes())
+		packet := proto.NewWriter(tc.op)
+		packet.Text(tc.body)
+		if err != nil || !bytes.Equal(got, packet.Bytes()) {
+			t.Fatalf("%q sent %x (%v), want %x", tc.text, got, err, packet.Bytes())
 		}
+		a.updateChat(enter)
+		a.updateChat(&platform.Input{Chars: []rune("next")})
+		a.updateChat(enter)
+		got, err = netx.ReadFrame(reader)
+		packet = proto.NewWriter(tc.op)
+		packet.Text("next")
+		if err != nil || !bytes.Equal(got, packet.Bytes()) {
+			t.Fatalf("after %q next message sent %x (%v), want %x", tc.text, got, err, packet.Bytes())
+		}
+	}
+}
+
+func TestChatPrefixDuringOneShotRaidKeepsChosenChannel(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	client, err := netx.Dial(listener.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{world: session.NewWorld(client), chatUI: &ui.ChatPanel{}, state: game.New()}
+	defer a.world.Close()
+	server, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	_ = server.SetReadDeadline(time.Now().Add(time.Second))
+	a.state.SelfID = 1
+	a.state.Party.Raid, a.state.Party.Leader = true, 1
+	a.updateChat(&platform.Input{Chars: []rune("'")})
+	if !a.raidOnce || a.chatUI.Channel != proto.ChannelRaid {
+		t.Fatal("one-shot raid composer did not open")
+	}
+	a.updateChat(&platform.Input{Chars: []rune("$ trade")})
+	a.updateChat(&platform.Input{Keys: []platform.Key{platform.KeyEnter}})
+	got, err := netx.ReadFrame(bufio.NewReader(server))
+	want := proto.NewWriter(proto.ChatWorld)
+	want.Text("trade")
+	if err != nil || !bytes.Equal(got, want.Bytes()) || a.raidOnce || a.chatUI.Channel != proto.ChannelTrade {
+		t.Fatalf("raid prefix sent %x (%v), selected channel %d", got, err, a.chatUI.Channel)
 	}
 }
 
