@@ -39,8 +39,10 @@ func newExchangePanel(t Textures, frame string) (*ExchangePanel, error) {
 		// The wager is the trade window in duel mode (0x868dd4 == 0xf): no
 		// Confirm step, one OK button under the own wager at (66, 446) and
 		// the partner's OK state at (66, 210) (0x511504, 0x511b0b).
-		p.confirm = Button{Tex: ld.get("ok_button.png"), OffX: 66, OffY: 447, DrawW: 128, DrawH: 32, HitW: 65, HitH: 25, UV: FourRowUV}
-		p.confirm.UV[StateChecked] = p.confirm.UV[StateHover]
+		// change_submit_button holds four columns; the last one is the lit
+		// state drawn while that side is ready.
+		p.confirm = Button{Tex: ld.get("change_submit_button.png"), OffX: 66, OffY: 446, DrawW: 128, DrawH: 32, HitW: 65, HitH: 27,
+			UV: [5]UV{{0, 0, .25, 1}, {.25, 0, .5, 1}, {.5, 0, .75, 1}, {.75, 0, 1, 1}, {0, 0, .25, 1}}}
 		p.otherConfirm = p.confirm
 		p.otherConfirm.OffY = 210
 	}

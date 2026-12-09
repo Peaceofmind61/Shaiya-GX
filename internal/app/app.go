@@ -661,6 +661,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		}
 		a.soundErrors = map[string]bool{}
 	}
+	ui.ButtonSound = a.playUI
 	a.loadingScreen = ui.NewLoadingScreen(a)
 	if !cfg.ParityCapture {
 		a.loadSavedID()

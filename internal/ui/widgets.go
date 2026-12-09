@@ -52,6 +52,9 @@ func (b *Button) hit(in *platform.Input) bool {
 }
 
 // Update returns true when the button was clicked this frame.
+// ButtonSound, when set, plays the native button click.
+var ButtonSound func()
+
 func (b *Button) Update(in *platform.Input) bool {
 	if b.Disabled {
 		b.held = false
@@ -76,6 +79,11 @@ func (b *Button) Update(in *platform.Input) bool {
 		b.state = StateNormal
 	}
 	if clicked {
+		// The native button plays sound 0x1e (ui_button001) on release
+		// (0x527582); window close buttons have their own window cue.
+		if ButtonSound != nil && !b.closesWindow {
+			ButtonSound()
+		}
 		if b.Toggle {
 			b.Checked = !b.Checked
 		}

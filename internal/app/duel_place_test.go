@@ -58,3 +58,13 @@ func TestDuelLightEndsWithTheDuel(t *testing.T) {
 		t.Fatal("a duel light appeared without a duel")
 	}
 }
+
+// The battle request counts its 10 seconds down on a second line.
+func TestDuelInviteCountsDown(t *testing.T) {
+	if got := duelInviteText("A requested battle to B.", 7.2); got != "A requested battle to B.\n8seconds left." {
+		t.Fatalf("%q", got)
+	}
+	if got := duelInviteText("x", -1); got != "x\n0seconds left." {
+		t.Fatalf("%q", got)
+	}
+}

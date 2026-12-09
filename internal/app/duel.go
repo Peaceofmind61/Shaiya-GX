@@ -14,6 +14,7 @@ import (
 type duelView struct {
 	requestSerial, resultSerial uint64
 	inviteUntil, countdownUntil float64
+	inviteText                  string
 	quantity                    *exchangeQuantity
 	moneyOpen, cancelSent       bool
 	placed                      bool
@@ -143,8 +144,15 @@ func (a *App) updateDuelInvite(in *platform.Input, w, h int) bool {
 				name = e.Shape.Name
 			}
 			a.playUISound("ui_party001.ogg") // native 0x572e92 and friends: an incoming request
-			a.duelMessage.Open(name+" challenges you to a duel. Accept?", true)
+			// The original request reads "<name> requested battle to <self>."
+			// with a second line counting the 10 seconds down.
+			self := ""
+			if a.state.Self.Shape != nil {
+				self = a.state.Self.Shape.Name
+			}
+			v.inviteText = name + " requested battle to " + self + "."
 			v.inviteUntil = a.clock + 10
+			a.duelMessage.Open(duelInviteText(v.inviteText, v.inviteUntil-a.clock), true)
 		}
 	}
 	if d.ResultSerial != v.resultSerial {
@@ -160,6 +168,7 @@ func (a *App) updateDuelInvite(in *platform.Input, w, h int) bool {
 		a.duelMessage.Visible = false
 		return false
 	}
+	a.duelMessage.Text = duelInviteText(v.inviteText, v.inviteUntil-a.clock)
 	result := a.duelMessage.Update(in, w, h)
 	if result != ui.MessageNone {
 		accept := result == ui.MessageOK
@@ -405,4 +414,9 @@ func (a *App) placeWagerBesideInventory(w, h int) {
 		x = ix + ui.InventoryWidth
 	}
 	a.duelUI.Position.Move(x, iy, w, h, ui.ExchangeWidth, ui.ExchangeHeight)
+}
+
+// duelInviteText adds the countdown line of the battle request.
+func duelInviteText(text string, left float64) string {
+	return fmt.Sprintf("%s\n%dseconds left.", text, max(0, int(math.Ceil(left))))
 }

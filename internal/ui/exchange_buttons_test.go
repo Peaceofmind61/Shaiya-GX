@@ -28,3 +28,18 @@ func TestTradeButtonsHaveSeparateActions(t *testing.T) {
 		t.Fatal("buttons not paired or overlap")
 	}
 }
+
+// Native buttons play the click sound on release (0x527582).
+func TestButtonPlaysClickSound(t *testing.T) {
+	played := 0
+	ButtonSound = func() { played++ }
+	defer func() { ButtonSound = nil }()
+	b := Button{OffX: 0, OffY: 0, HitW: 10, HitH: 10}
+	b.Update(&platform.Input{MouseX: 5, MouseY: 5, Pressed: true, MouseDown: true})
+	if played != 0 {
+		t.Fatal("the click sound played on press")
+	}
+	if !b.Update(&platform.Input{MouseX: 5, MouseY: 5, Clicked: true}) || played != 1 {
+		t.Fatal("the click sound did not play on release", played)
+	}
+}

@@ -74,12 +74,8 @@ func (a *App) updateBottom(in *platform.Input, w, h int) bool {
 			a.openGameMenu()
 		}
 	}
-	switch action {
-	case ui.BottomNone, ui.BottomInventory, ui.BottomSkills, ui.BottomSubActions, ui.BottomStatus, ui.BottomGuild, ui.BottomQuests:
-		// the window toggles play ui_window themselves
-	default:
-		a.playUI()
-	}
+	// The bottom buttons play the native button click themselves
+	// (ui.ButtonSound); the window toggles add ui_window.
 	return captured
 }
 
