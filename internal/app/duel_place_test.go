@@ -1,12 +1,18 @@
 package app
 
 import (
+	"bufio"
+	"bytes"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/text"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/netx"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -110,5 +116,53 @@ func TestDuelNoticesFollowTheOriginal(t *testing.T) {
 	a.duelEndNotice(proto.DuelResponse{Result: 1, Player: 1})
 	if last() != "the battle is canceled as you left the allowed battle area." {
 		t.Fatal("leaving the area did not cancel with the original notice")
+	}
+}
+
+// The winner plays /victory and the one who gave up /defeat once idle
+// (0x21fe5f0 6 / 0xd, sent by 0x441eb4 as 0x0506 motion+0x6e).
+func TestDuelEndPlaysTheOriginalGesture(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	client, err := netx.Dial(listener.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := inputApp()
+	a.msg = text.SysMsg{}
+	a.world = session.NewWorld(client)
+	defer a.world.Close()
+	server, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	_ = server.SetReadDeadline(time.Now().Add(2 * time.Second))
+	reader := bufio.NewReader(server)
+	expect := func(want []byte) {
+		t.Helper()
+		got, err := netx.ReadFrame(reader)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("world packet = %x (%v), want %x", got, err, want)
+		}
+	}
+	a.state.SelfID = 1
+	a.duelResultNotice(1)
+	a.wv.moving = true
+	a.tickDuelNotices()
+	if a.duel.gesture == 0 {
+		t.Fatal("the victory motion was sent while moving")
+	}
+	a.wv.moving = false
+	a.tickDuelNotices()
+	expect(proto.MotionPacket(116))
+	a.duelEndNotice(proto.DuelResponse{Result: 2, Player: 1})
+	a.tickDuelNotices()
+	expect(proto.MotionPacket(123))
+	if a.duel.gesture != 0 {
+		t.Fatal("the gesture was not cleared")
 	}
 }

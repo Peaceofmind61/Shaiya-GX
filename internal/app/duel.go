@@ -18,9 +18,10 @@ type duelView struct {
 	quantity                    *exchangeQuantity
 	moneyOpen, cancelSent       bool
 	placed                      bool
-	countdownShown              int  // last "the battle starts after" second printed
-	outsideWarned               bool // the leave-the-area warning was given
-	requester                   bool // self sent the request (0x71c3e0)
+	countdownShown              int   // last "the battle starts after" second printed
+	outsideWarned               bool  // the leave-the-area warning was given
+	requester                   bool  // self sent the request (0x71c3e0)
+	gesture                     uint8 // victory/defeat motion owed after the battle (0x21fe5f0)
 	mutation, slot              uint8
 	deadline                    float64
 }
@@ -476,6 +477,7 @@ func (a *App) duelResultNotice(outcome uint8) {
 	switch outcome {
 	case 1:
 		a.systemMessage(7, 5310, map[string]string{"p": a.duelSelfName()})
+		a.duel.gesture = duelVictory // 0x422759
 	case 2:
 		a.systemMessage(7, 5310, map[string]string{"p": a.duelEntityName(a.state.Duel.Opponent)})
 	case 3:
@@ -500,9 +502,11 @@ func (a *App) duelEndNotice(r proto.DuelResponse) {
 	case 2:
 		if r.Player == a.state.SelfID {
 			a.systemMessage(7, 5310, map[string]string{"p": opponent})
+			a.duel.gesture = duelDefeat // 0x562bd9
 		} else {
 			a.systemMessage(7, 5315, map[string]string{"p": opponent})
 			a.systemMessage(7, 5310, map[string]string{"p": a.duelSelfName()})
+			a.duel.gesture = duelVictory // 0x562c28
 		}
 	case 3:
 		a.systemMessage(7, 5329, nil)
@@ -517,6 +521,7 @@ func (a *App) tickDuelNotices() {
 		return
 	}
 	d, v := &a.state.Duel, &a.duel
+	a.playDuelGesture()
 	if d.Phase == game.DuelCounting {
 		left := int(max(0, v.countdownUntil+1-a.clock))
 		if left < v.countdownShown {
@@ -535,5 +540,33 @@ func (a *App) tickDuelNotices() {
 		}
 	} else {
 		v.outsideWarned = false
+	}
+}
+
+// The battle's end leaves a motion pending (0x21fe5f0: 6 won, 0xd gave up).
+// The idle handler 0x441dc9 sends it as 0x0506 with motion pending+0x6e, so
+// the winner plays /victory and the one who gave up /defeat. It waits for an
+// idle frame and is dropped without a message when the character cannot act.
+const (
+	duelVictory uint8 = 6 + 0x6e
+	duelDefeat  uint8 = 0xd + 0x6e
+)
+
+func (a *App) playDuelGesture() {
+	v := &a.duel
+	if v.gesture == 0 || a.world == nil || a.wv == nil {
+		return
+	}
+	if a.wv.moving || a.wv.self != nil && a.wv.self.PlayingAction(11) {
+		return // not idle yet
+	}
+	motion := v.gesture
+	v.gesture = 0
+	s := &a.state.Self
+	if s.Dead || s.Mounted || s.Sitting || a.wv.sitPending {
+		return
+	}
+	if a.world.Send(proto.MotionPacket(motion)) != nil {
+		a.backToLoginID(12094)
 	}
 }
