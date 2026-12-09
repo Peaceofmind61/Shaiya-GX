@@ -18,6 +18,8 @@ type duelView struct {
 	quantity                    *exchangeQuantity
 	moneyOpen, cancelSent       bool
 	placed                      bool
+	countdownShown              int  // last "the battle starts after" second printed
+	outsideWarned               bool // the leave-the-area warning was given
 	mutation, slot              uint8
 	deadline                    float64
 }
@@ -40,6 +42,7 @@ func (a *App) confirmedDuel(p []byte) {
 		}
 	case proto.DuelCountdown:
 		a.startDuelLight()
+		v.countdownShown, v.outsideWarned = 6, false
 		v.countdownUntil = a.clock + 5
 		v.quantity = nil
 		v.moneyOpen = false
@@ -49,19 +52,17 @@ func (a *App) confirmedDuel(p []byte) {
 			if e := a.state.Entities[d.Opponent]; e != nil && e.Kind == game.KindUser {
 				a.state.Target = d.Opponent
 			}
-			a.questMessageID(12046)
+			a.systemMessage(0, 5311, nil)       // "start battle!!" (0x421d88)
 			a.playUISound("ui_challenge01.ogg") // native 0x421dcd: "start battle!!"
 		}
+	case proto.DuelAnswer:
+		a.duelAnswerNotice(d.Result)
 	case proto.DuelResult:
 		a.playUISound("ui_challenge02.ogg") // native 0x422622: the battle is over
-		if d.Outcome == 1 {
-			a.questMessageID(12047)
-		} else if d.Outcome == 2 {
-			a.questMessageID(12048)
-		}
+		a.duelResultNotice(d.Outcome)
 	case proto.DuelEnd:
 		a.playUISound("ui_challenge02.ogg")
-		a.questMessageID(12049)
+		a.duelEndNotice(d.Result)
 	case proto.DuelWindowEnd:
 		v.quantity = nil
 		v.moneyOpen = false
@@ -419,4 +420,115 @@ func (a *App) placeWagerBesideInventory(w, h int) {
 // duelInviteText adds the countdown line of the battle request.
 func duelInviteText(text string, left float64) string {
 	return fmt.Sprintf("%s\n%dseconds left.", text, max(0, int(math.Ceil(left))))
+}
+
+func (a *App) duelEntityName(id uint32) string {
+	if a.state.Entities != nil {
+		if e := a.state.Entities[id]; e != nil && e.Shape != nil {
+			return e.Shape.Name
+		}
+	}
+	return ""
+}
+
+func (a *App) duelSelfName() string {
+	if a.state.Self.Shape != nil {
+		return a.state.Self.Shape.Name
+	}
+	return ""
+}
+
+// duelAnswerNotice reports a refused or failed battle request (0x2402,
+// handler 0x565010): 0 refused, 2 unavailable, 3 no answer in time (shown to
+// the requester), 4 a debuff. Each plays ui_error001.
+func (a *App) duelAnswerNotice(r proto.DuelResponse) {
+	p := map[string]string{"p": a.duelEntityName(r.Player)}
+	id := 0
+	switch r.Result {
+	case 0:
+		id = 5326
+	case 2:
+		id = 5327
+	case 3:
+		if r.Player != a.state.SelfID {
+			id = 5328 // the battle is canceled as the opponent didn't respond
+		}
+	case 4:
+		id = 5334
+	}
+	if id != 0 {
+		a.systemMessage(7, id, p)
+		a.playUISound("ui_error001.ogg")
+	}
+}
+
+// duelResultNotice names the winner (0x2405 -> 0x4226b0): 1 the player, 2
+// the opponent, 3 a draw.
+func (a *App) duelResultNotice(outcome uint8) {
+	switch outcome {
+	case 1:
+		a.systemMessage(7, 5310, map[string]string{"p": a.duelSelfName()})
+	case 2:
+		a.systemMessage(7, 5310, map[string]string{"p": a.duelEntityName(a.state.Duel.Opponent)})
+	case 3:
+		a.systemMessage(7, 5312, nil)
+	}
+}
+
+// duelEndNotice explains a cancelled or abandoned battle (0x2406, handler
+// 0x562b40): 0 the opponent left the zone, 1 someone left the allowed area,
+// 2 someone gave up, 3 other interference.
+func (a *App) duelEndNotice(r proto.DuelResponse) {
+	opponent := a.duelEntityName(a.state.Duel.Opponent)
+	switch r.Result {
+	case 0:
+		a.systemMessage(7, 5313, map[string]string{"p": opponent})
+	case 1:
+		if r.Player == a.state.SelfID {
+			a.systemMessage(7, 5314, nil) // you left the allowed battle area
+		} else {
+			a.systemMessage(7, 5336, map[string]string{"p": opponent})
+		}
+	case 2:
+		if r.Player == a.state.SelfID {
+			a.systemMessage(7, 5310, map[string]string{"p": opponent})
+		} else {
+			a.systemMessage(7, 5315, map[string]string{"p": opponent})
+			a.systemMessage(7, 5310, map[string]string{"p": a.duelSelfName()})
+		}
+	case 3:
+		a.systemMessage(7, 5329, nil)
+	}
+}
+
+// tickDuelNotices prints the countdown each second (5308, 0x421ba5) and warns
+// once when the player strays more than 35 units from the centre during the
+// countdown or the fight (5309, 0x421d0d).
+func (a *App) tickDuelNotices() {
+	if a.state == nil || a.wv == nil {
+		return
+	}
+	d, v := &a.state.Duel, &a.duel
+	if d.Phase == game.DuelCounting {
+		left := int(max(0, v.countdownUntil+1-a.clock))
+		if left < v.countdownShown {
+			v.countdownShown = left
+			text := strings.ReplaceAll(a.msg.Lookup(5308), "%d", fmt.Sprint(left))
+			if text != "" {
+				a.addSystemText(0, 5308, text)
+			}
+		}
+	}
+	if d.Phase != game.DuelCounting && d.Phase != game.DuelFighting {
+		return
+	}
+	dx, dz := a.wv.pos[0]-d.CenterX, a.wv.pos[2]-d.CenterZ
+	if math.Hypot(float64(dx), float64(dz)) > 35 {
+		if !v.outsideWarned {
+			v.outsideWarned = true
+			a.systemMessage(7, 5309, nil)
+		}
+	} else {
+		v.outsideWarned = false
+	}
 }

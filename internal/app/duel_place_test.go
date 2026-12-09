@@ -3,8 +3,10 @@ package app
 import (
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/data/text"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -66,5 +68,45 @@ func TestDuelInviteCountsDown(t *testing.T) {
 	}
 	if got := duelInviteText("x", -1); got != "x\n0seconds left." {
 		t.Fatalf("%q", got)
+	}
+}
+
+// The original duel notices: the countdown each second, the leave-the-area
+// warning once, and the request timeout for the requester.
+func TestDuelNoticesFollowTheOriginal(t *testing.T) {
+	a := inputApp()
+	a.msg = text.SysMsg{5308: "the battle starts after %d seconds.", 5309: "warn", 5328: "no answer", 5314: "you left"}
+	a.state.SelfID = 1
+	last := func() string {
+		if len(a.state.Chat) == 0 {
+			return ""
+		}
+		return a.state.Chat[len(a.state.Chat)-1].Text
+	}
+	a.state.Duel.Phase = game.DuelCounting
+	a.duel.countdownShown, a.duel.countdownUntil = 6, a.clock+5
+	a.clock += .1
+	a.tickDuelNotices()
+	if last() != "the battle starts after 5 seconds." {
+		t.Fatalf("countdown %q", last())
+	}
+	n := len(a.state.Chat)
+	a.tickDuelNotices()
+	if len(a.state.Chat) != n {
+		t.Fatal("the same second printed twice")
+	}
+	a.wv.pos[0] = a.state.Duel.CenterX + 40
+	a.tickDuelNotices()
+	a.tickDuelNotices()
+	if last() != "warn" || len(a.state.Chat) != n+1 {
+		t.Fatal("the area warning was not given exactly once")
+	}
+	a.duelAnswerNotice(proto.DuelResponse{Result: 3, Player: 2})
+	if last() != "no answer" {
+		t.Fatal("the requester was not told the opponent did not respond")
+	}
+	a.duelEndNotice(proto.DuelResponse{Result: 1, Player: 1})
+	if last() != "you left" {
+		t.Fatal("leaving the area did not cancel with the original notice")
 	}
 }

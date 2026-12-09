@@ -34,6 +34,7 @@ func (a *App) startDuelLight() {
 
 // updateDuelLight keeps the light for the countdown and the fight only.
 func (a *App) updateDuelLight(dt float32) {
+	a.tickDuelNotices()
 	v := a.wv
 	if v == nil || v.duelEffect == nil {
 		return
