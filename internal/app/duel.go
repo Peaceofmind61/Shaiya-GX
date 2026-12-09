@@ -20,6 +20,7 @@ type duelView struct {
 	placed                      bool
 	countdownShown              int  // last "the battle starts after" second printed
 	outsideWarned               bool // the leave-the-area warning was given
+	requester                   bool // self sent the request (0x71c3e0)
 	mutation, slot              uint8
 	deadline                    float64
 }
@@ -30,6 +31,10 @@ func (a *App) confirmedDuel(p []byte) {
 	}
 	d, v := &a.state.Duel, &a.duel
 	switch proto.Op(p) {
+	case proto.DuelRequest:
+		if req, err := proto.DecodeDuelChallenge(p); err == nil {
+			v.requester = req.Requester == a.state.SelfID
+		}
 	case proto.DuelWindow:
 		if d.Phase == game.DuelWager {
 			a.inventory.open = true
@@ -43,6 +48,9 @@ func (a *App) confirmedDuel(p []byte) {
 	case proto.DuelCountdown:
 		a.startDuelLight()
 		v.countdownShown, v.outsideWarned = 6, false
+		if v.requester { // 0x421c5a: "<t> accepted battle." for the requester only
+			a.systemMessage(0, 5307, map[string]string{"t": a.duelEntityName(d.Opponent)})
+		}
 		v.countdownUntil = a.clock + 5
 		v.quantity = nil
 		v.moneyOpen = false
@@ -513,10 +521,7 @@ func (a *App) tickDuelNotices() {
 		left := int(max(0, v.countdownUntil+1-a.clock))
 		if left < v.countdownShown {
 			v.countdownShown = left
-			text := strings.ReplaceAll(a.msg.Lookup(5308), "%d", fmt.Sprint(left))
-			if text != "" {
-				a.addSystemText(0, 5308, text)
-			}
+			a.systemMessage(0, 5308, map[string]string{"v": fmt.Sprint(left)})
 		}
 	}
 	if d.Phase != game.DuelCounting && d.Phase != game.DuelFighting {

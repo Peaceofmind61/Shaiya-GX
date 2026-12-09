@@ -72,10 +72,12 @@ func TestDuelInviteCountsDown(t *testing.T) {
 }
 
 // The original duel notices: the countdown each second, the leave-the-area
-// warning once, and the request timeout for the requester.
+// warning once, and the request timeout for the requester. The table is
+// empty, as in clients whose sysmsg-uni.txt lacks the battle rows, so the
+// embedded defaults must carry them.
 func TestDuelNoticesFollowTheOriginal(t *testing.T) {
 	a := inputApp()
-	a.msg = text.SysMsg{5308: "the battle starts after %d seconds.", 5309: "warn", 5328: "no answer", 5314: "you left"}
+	a.msg = text.SysMsg{}
 	a.state.SelfID = 1
 	last := func() string {
 		if len(a.state.Chat) == 0 {
@@ -98,15 +100,15 @@ func TestDuelNoticesFollowTheOriginal(t *testing.T) {
 	a.wv.pos[0] = a.state.Duel.CenterX + 40
 	a.tickDuelNotices()
 	a.tickDuelNotices()
-	if last() != "warn" || len(a.state.Chat) != n+1 {
+	if last() != "the battle will be cancelled if you get out of allowed battle area." || len(a.state.Chat) != n+1 {
 		t.Fatal("the area warning was not given exactly once")
 	}
 	a.duelAnswerNotice(proto.DuelResponse{Result: 3, Player: 2})
-	if last() != "no answer" {
+	if last() != "the battle is canceled as the opponent didn't respond." {
 		t.Fatal("the requester was not told the opponent did not respond")
 	}
 	a.duelEndNotice(proto.DuelResponse{Result: 1, Player: 1})
-	if last() != "you left" {
+	if last() != "the battle is canceled as you left the allowed battle area." {
 		t.Fatal("leaving the area did not cancel with the original notice")
 	}
 }
