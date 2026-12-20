@@ -414,3 +414,33 @@ func (v *worldView) settleOnGround(dt float32) bool {
 	}
 	return changed
 }
+
+// easeDrawnFacing is 0x43c2e6..0x43c4b6: the drawn direction (+0x1c) moves
+// toward the heading (+0x160) in a straight line, half the movement speed per
+// second, and snaps to it once less than 0.005 away. It moves through the
+// chord, not around the arc, so a small change eases briefly and a reversal
+// swings through the middle. Only the drawn model turns; movement does not.
+func (v *worldView) easeDrawnFacing(want render.V3, step float32) render.V3 {
+	want[1] = 0
+	if want.Len() == 0 {
+		want = render.V3{0, 0, 1}
+	}
+	want = want.Norm()
+	if v.drawnFacing.Len() == 0 {
+		v.drawnFacing = want
+		return want
+	}
+	gap := want.Sub(v.drawnFacing)
+	gap[1] = 0
+	distance := gap.Len()
+	if distance-.005 <= max(step, 0) {
+		v.drawnFacing = want
+		return want
+	}
+	v.drawnFacing = v.drawnFacing.Add(gap.Scale(step / distance))
+	v.drawnFacing[1] = 0
+	if v.drawnFacing.Len() < 1e-4 {
+		return want
+	}
+	return v.drawnFacing.Norm()
+}
