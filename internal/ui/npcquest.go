@@ -9,6 +9,7 @@ const NPCQuestWidth = 256
 const NPCQuestRows = 6
 
 type NPCQuest struct {
+	TitleFont               *Font // the quest title's bold face; nil draws it in the text font
 	hoverRow                int
 	storyScroll, listScroll panelScroll
 	textLines               int
@@ -247,7 +248,11 @@ func (v *NPCQuest) Draw(s render.QuadDrawer, f *Font, w, h int, name, npcTitle s
 			v.listScroll.Draw(s, x, y, len(entries), NPCQuestRows, offset)
 		}
 	} else {
-		f.Draw(s, title, x+0x1a, y+0x5e, RGBColor(0x99cc33), 205) // 0x4db752
+		tf := f
+		if v.TitleFont != nil {
+			tf = v.TitleFont
+		}
+		tf.Draw(s, title, x+0x1a, y+0x5e, RGBColor(0x99cc33), 205) // 0x4db752
 		lines := wrapLines(f, description, 196)
 		short := v.shortText(ending)
 		limit := 23
