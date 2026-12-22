@@ -57,19 +57,27 @@ func (v *NPCTalk) Update(in *platform.Input, w, h int, canQuest bool) (closed, s
 	return v.close.Update(in), v.service.Update(in), v.quest.Update(in)
 }
 
-func (v *NPCTalk) Draw(s render.QuadDrawer, f *Font, w, h int, name, greeting, serviceLabel, questLabel string, canQuest bool) {
+// DrawNPCHeader is the header of the NPC windows (0x50faa0, 0x4db6xx): the
+// name centred in the bar and the NPC's title under it.
+func DrawNPCHeader(s render.QuadDrawer, f *Font, x, y int, name, title string) {
+	for i, line := range [2]string{name, title} {
+		if line != "" {
+			f.Draw(s, line, x+0x41+(0x9b-f.Width(line))/2, y+0x16+i*0x18, white, 0)
+		}
+	}
+}
+
+func (v *NPCTalk) Draw(s render.QuadDrawer, f *Font, w, h int, name, npcTitle, greeting, serviceLabel, questLabel string, canQuest bool) {
 	x, y := v.Origin(w, h)
 	s.Draw(v.frame, float32(x), float32(y), 256, 391, 0, 0, 1, 391.0/512, white)
-	f.Draw(s, name, x+0x41+(0xf9-0x41-f.Width(name))/2, y+0x16, white, 0)
+	DrawNPCHeader(s, f, x, y, name, npcTitle)
 	lines := wrapLines(f, greeting, 200)
 	v.lines = len(lines)
 	v.offset = min(v.offset, max(0, len(lines)-npcTalkLines))
 	for i, line := range lines[v.offset:min(len(lines), v.offset+npcTalkLines)] {
 		f.Draw(s, line, x+23, y+89+i*15, white, 200)
 	}
-	if len(lines) > npcTalkLines {
-		v.scroll.Draw(s, x, y, len(lines), npcTalkLines, v.offset)
-	}
+	v.scroll.Draw(s, x, y, len(lines), npcTalkLines, v.offset) // shown with nothing to scroll too
 	for _, b := range []*Button{&v.close, &v.service, &v.quest} {
 		b.OriginX, b.OriginY = x, y
 	}

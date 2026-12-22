@@ -304,7 +304,7 @@ func (a *App) drawNPCQuest(w, h int, e *game.Entity) {
 			description += "\n\n" + a.questObjective(q, active)
 		}
 	}
-	a.npcQuestUI.Draw(a.sprites, a.font, w, h, def.Name, questText(def.Welcome), a.npcPortrait(def), names, v.offset, v.selected != 0, v.ending, title, description)
+	a.npcQuestUI.Draw(a.sprites, a.font, w, h, def.Name, a.npcTitle(def), a.npcPortrait(def), names, v.offset, v.selected != 0, v.ending, title, description)
 	a.questRewardTooltip(w, h)
 }
 
