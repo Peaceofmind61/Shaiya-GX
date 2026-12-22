@@ -35,7 +35,9 @@ func (v *NPCTalk) Origin(w, h int) (int, int) {
 	return v.Position.Origin(w, h, NPCTalkWidth, NPCTalkHeight, max(0, w/2-0x7d), max(0, h/2-0xbf))
 }
 
-func (v *NPCTalk) Reset() { v.offset = 0 }
+// Reset starts a conversation: the text at the top and the window back in the
+// centre, where the original opens it every time.
+func (v *NPCTalk) Reset() { v.offset, v.Position = 0, WindowPosition{} }
 
 const npcTalkLines = 12
 
