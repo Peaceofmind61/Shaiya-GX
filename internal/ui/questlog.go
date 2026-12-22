@@ -10,6 +10,7 @@ import (
 const QuestWidth, QuestHeight, QuestRows = 510, 488, 7
 
 type QuestLog struct {
+	TitleFont                                      *Font // the quest title's bold face; nil draws it in the text font
 	Position                                       WindowPosition
 	frame                                          *render.Texture
 	alarm, line                                    *render.Texture
@@ -134,7 +135,11 @@ func (q *QuestLog) Draw(s render.QuadDrawer, f *Font, w, h int, names []string, 
 		}
 		f.Draw(s, names[offset+i], x+46, top, tint, 170)
 	}
-	f.Draw(s, title, x+279+(207-min(207, f.Width(title)))/2, y+73, white, 207)
+	tf := f
+	if q.TitleFont != nil {
+		tf = q.TitleFont
+	}
+	tf.Draw(s, title, x+279+(207-min(207, tf.Width(title)))/2, y+73, white, 207)
 	lines := wrapLines(f, strings.TrimSpace(description), 196)
 	q.textLines = len(lines)
 	q.textOffset = min(q.textOffset, max(0, len(lines)-18))
