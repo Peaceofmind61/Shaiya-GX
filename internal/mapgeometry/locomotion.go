@@ -62,6 +62,10 @@ func (g *Geometry) TerrainVisit(b collision.Box, emit func(collision.Triangle)) 
 }
 func (g *Geometry) Visit(b collision.Box, emit func(collision.Triangle)) {
 	g.Index.Visit(b, emit)
+	g.visitDynamic(b, emit)
+}
+
+func (g *Geometry) visitDynamic(b collision.Box, emit func(collision.Triangle)) {
 	// Authored rotating objects use the synchronized physics clock.
 	for _, dynamic := range g.Dynamic {
 		elapsed := float64(0)
