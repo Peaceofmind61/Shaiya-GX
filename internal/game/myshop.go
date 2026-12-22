@@ -11,6 +11,9 @@ type MyShopSlot struct {
 	Bag, Slot uint8
 	Price     uint32
 	Item      proto.InventoryItem
+	// Amount is how many of the stack are left to sell when only part of it
+	// was offered (GX); 0 sells the whole stack.
+	Amount uint16
 }
 
 // MyShopState is the player's own personal market: 0 none, 1 setting up,
@@ -62,8 +65,12 @@ func (s *State) applyMyShop(p []byte) error {
 		if err := r.Err(); err != nil {
 			return err
 		}
+		amount := uint16(0)
+		if r.Remaining() > 0 {
+			amount = uint16(r.U8())
+		}
 		if int(index) < proto.MyShopSlots && s.MyShop.Phase == proto.MyShopSetup {
-			s.MyShop.Slots[index] = MyShopSlot{Used: true, Bag: bag, Slot: slot, Price: price, Item: s.Inventory[[2]uint8{bag, slot}]}
+			s.MyShop.Slots[index] = MyShopSlot{Used: true, Bag: bag, Slot: slot, Price: price, Item: s.Inventory[[2]uint8{bag, slot}], Amount: amount}
 		}
 	case proto.MyShopRemove:
 		r := proto.NewReader(p)
@@ -92,7 +99,11 @@ func (s *State) applyMyShop(p []byte) error {
 		s.MyShop.SoldCount, s.MyShop.SoldGold = count, gold
 		s.MyShop.SoldItem = proto.InventoryItem{}
 		if int(index) < proto.MyShopSlots {
-			s.MyShop.SoldItem = s.MyShop.Slots[index].Item
+			slot := &s.MyShop.Slots[index]
+			s.MyShop.SoldItem = slot.Item
+			if slot.Amount > 0 {
+				slot.Amount -= min(slot.Amount, uint16(count))
+			}
 		}
 	case proto.MyShopEnter:
 		r := proto.NewReader(p)

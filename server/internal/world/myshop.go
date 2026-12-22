@@ -65,8 +65,20 @@ const (
 
 type shopSlot struct {
 	used  bool
-	item  db.Item
+	item  db.Item // the offer; its count is what buyers can still take
 	price uint32
+	// GX: the seller may offer part of a stack. limit is how many of it are
+	// left to sell; at zero the offer is withdrawn.
+	limited bool
+	limit   uint16
+}
+
+// offered is how many of the stack in the bag the slot still sells.
+func (sl shopSlot) offered(inBag uint16) uint16 {
+	if sl.limited {
+		return min(inBag, sl.limit)
+	}
+	return inBag
 }
 
 type myShop struct {
@@ -244,8 +256,22 @@ func (s *Session) handleMyShop(op packet.Opcode, p []byte) {
 				return
 			}
 		}
-		s.shop.slots[idx] = shopSlot{used: true, item: s.items[i], price: price}
-		s.send(shopAck(opMyShopAdd, func(w *packet.Writer) { w.U8(idx); w.U8(bag); w.U8(slot); w.U32(price) }), "0x2305 market item added")
+		sl := shopSlot{used: true, item: s.items[i], price: price}
+		// GX: an optional trailing amount offers only part of the stack.
+		if len(p) >= 10 && p[9] != 0 && uint16(p[9]) < sl.item.Count {
+			sl.limited, sl.limit = true, uint16(p[9])
+			sl.item.Count = sl.limit
+		}
+		s.shop.slots[idx] = sl
+		s.send(shopAck(opMyShopAdd, func(w *packet.Writer) {
+			w.U8(idx)
+			w.U8(bag)
+			w.U8(slot)
+			w.U32(price)
+			if sl.limited {
+				w.U8(uint8(sl.limit))
+			}
+		}), "0x2305 market item added")
 	case opMyShopRemove:
 		if len(p) < 3 || s.shop.status != myShopStatusSetup || int(p[2]) >= myShopSlots || !s.shop.slots[p[2]].used {
 			return
@@ -348,12 +374,12 @@ func (s *Session) refreshMyShop() bool {
 			continue
 		}
 		i := sl.itemIndex(s.items)
-		if i < 0 {
+		if i < 0 || sl.limited && sl.limit == 0 {
 			s.shop.slots[index] = shopSlot{}
 			s.send(shopAck(opMyShopRemove, func(w *packet.Writer) { w.U8(uint8(index)) }), "unavailable market item removed")
 		} else {
 			listed = true
-			s.shop.slots[index].item.Count = s.items[i].Count
+			s.shop.slots[index].item.Count = sl.offered(s.items[i].Count)
 		}
 		if count := s.shop.slots[index].item.Count; s.shop.status == myShopStatusSelling && count != sl.item.Count {
 			frame := shopAck(opMyShopStock, func(w *packet.Writer) { w.U8(uint8(index)); w.U8(uint8(min(count, 255))) })
@@ -465,7 +491,7 @@ func (s *Session) buyFromMyShop(idx, count uint8) {
 	}
 	sl := other.shop.slots[idx]
 	si := sl.itemIndex(other.items)
-	if si < 0 || other.items[si].Count < uint16(count) {
+	if si < 0 || sl.offered(other.items[si].Count) < uint16(count) {
 		other.refreshMyShop()
 		reply(myShopBuyInvalid)
 		return
@@ -502,6 +528,9 @@ func (s *Session) buyFromMyShop(idx, count uint8) {
 	}
 	*s.char, *other.char = a.After, b.After
 	s.items, other.items = a.ItemsAfter, b.ItemsAfter
+	if other.shop.slots[idx].limited {
+		other.shop.slots[idx].limit -= uint16(count) // withdrawn by refreshMyShop at zero
+	}
 	for _, o := range []*Session{s, other} {
 		o.syncPlayer()
 		o.player.UpdateItems(o.items)

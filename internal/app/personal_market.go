@@ -17,6 +17,9 @@ type marketDialog struct {
 	item   proto.InventoryItem
 	price  uint32
 	seller uint32
+	// GX: a stack offered to the market first asks how many to sell.
+	askAmount bool
+	amount    uint16
 }
 
 type personalMarketView struct {
@@ -320,7 +323,12 @@ func (a *App) dropPersonalMarketItem(in *platform.Input, w, h int) bool {
 		}
 		item.Bag, item.Slot = key[0], key[1]
 		v.dialog = marketDialog{op: proto.MyShopAdd, index: uint8(index), item: item}
-		a.marketPrice.OpenEmpty(w, h)
+		if item.Count > 1 {
+			v.dialog.askAmount = true
+			a.quantityUI.OpenWithValue(in.MouseX, in.MouseY, w, h, int(min(item.Count, 255)), int(min(item.Count, 255)))
+		} else {
+			a.marketPrice.OpenEmpty(w, h)
+		}
 	}
 	return true
 }
@@ -395,6 +403,19 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 		v.dialog.item.Count = uint16(count)
 		a.confirmPersonalMarketPurchase()
 	case proto.MyShopAdd, proto.MyShopPrice:
+		if d.askAmount {
+			count := a.quantityUI.Update(in)
+			if count == 0 {
+				return true
+			}
+			if count < 0 {
+				v.dialog = marketDialog{}
+				return true
+			}
+			v.dialog.askAmount, v.dialog.amount = false, uint16(count)
+			a.marketPrice.OpenEmpty(w, h)
+			return true
+		}
 		price, done, cancel := a.marketPrice.Update(in)
 		if !done {
 			return true
@@ -414,7 +435,11 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 		listing := a.state.MyShop.Slots[d.index]
 		if d.op == proto.MyShopAdd {
 			if !listing.Used && a.state.Inventory[[2]uint8{d.item.Bag, d.item.Slot}] == d.item {
-				a.sendPersonalMarket(proto.MyShopAddPacket(d.index, d.item.Bag, d.item.Slot, uint32(price)))
+				amount := uint8(0) // the whole stack
+				if d.amount > 0 && d.amount < d.item.Count {
+					amount = uint8(d.amount)
+				}
+				a.sendPersonalMarket(proto.MyShopAddPacket(d.index, d.item.Bag, d.item.Slot, uint32(price), amount))
 			}
 		} else if listing.Used && listing.Item == d.item {
 			a.sendPersonalMarket(proto.MyShopPricePacket(d.index, uint32(price)))

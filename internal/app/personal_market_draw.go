@@ -39,6 +39,9 @@ func (a *App) drawPersonalMarket(w, h int) {
 		} else if !b.Open && s.Slots[i].Used {
 			entry := s.Slots[i]
 			items[i], prices[i] = a.state.Inventory[[2]uint8{entry.Bag, entry.Slot}], entry.Price
+			if entry.Amount > 0 {
+				items[i].Count = min(items[i].Count, entry.Amount)
+			}
 		}
 	}
 	x, y := p.Origin(w, h)
@@ -89,6 +92,10 @@ func (a *App) drawPersonalMarketModal(w, h int) {
 		a.font.DrawScaled(a.sprites, label, float32(q.X)+(ui.QuantityWidth-float32(width)*scale)*.5, float32(q.Y+52), scale, white, 0)
 	case proto.MyShopAdd, proto.MyShopPrice:
 		a.tooltip = nil
+		if d.askAmount {
+			a.quantityUI.Draw(a.sprites, a.font)
+			return
+		}
 		m := a.marketPrice
 		m.Draw(a.sprites, a.font)
 	}

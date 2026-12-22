@@ -68,12 +68,17 @@ func MyShopOpenPacket(title string) []byte {
 	return w.Bytes()
 }
 
-func MyShopAddPacket(index, bag, slot uint8, price uint32) []byte {
+// MyShopAddPacket offers the item in bag/slot at price per unit. GX: a
+// non-zero amount offers only that many of the stack; 0 offers all of it.
+func MyShopAddPacket(index, bag, slot uint8, price uint32, amount uint8) []byte {
 	w := NewWriter(MyShopAdd)
 	w.U8(index)
 	w.U8(bag)
 	w.U8(slot)
 	w.U32(price)
+	if amount != 0 {
+		w.U8(amount)
+	}
 	return w.Bytes()
 }
 
