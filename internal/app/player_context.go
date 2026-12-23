@@ -49,6 +49,10 @@ func (a *App) contextActions(id uint32) []contextAction {
 		if a.personalMarketSeller(id) != nil {
 			actions = append(actions, contextAction{label: "View market"})
 		}
+		// Arena maps let the factions challenge each other.
+		if (a.state.MapID == 39 || a.state.MapID == 40) && !a.state.Exchange.Active && a.state.Duel.Phase == game.DuelNone && a.state.GuildDuel.Phase == game.DuelNone {
+			actions = append(actions, contextAction{label: "Duel", packet: proto.DuelRequestPacket(id)})
+		}
 		if a.state.MapID == 42 {
 			if !a.state.Exchange.Active && a.state.Duel.Phase == game.DuelNone && a.state.GuildDuel.Phase == game.DuelNone {
 				actions = append(actions, contextAction{label: "Trade", packet: proto.ExchangeRequestPacket(id)})
