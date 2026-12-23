@@ -117,6 +117,11 @@ func skillResultEffectSound(r proto.SkillResult, d sdata.Skill) string {
 		return effect.TargetSound(r.ID)
 	}
 	if r.Result == 4 && d.Target == 7 {
+		// Regina Power has no area cue in the original; GX gives it the
+		// skill's own registered target cue.
+		if r.ID == 180 {
+			return effect.TargetSound(r.ID)
+		}
 		return effect.AreaSound(r.ID)
 	}
 	return ""
