@@ -350,7 +350,7 @@ func (s *Session) clearBuffsOnDeath() {
 	duelDeath := s.duelDeathMark
 	if duelDeath {
 		// A lost duel (m_nVehicleStatus -1): no EXP loss, and
-		// every buff stays.
+		// every buff stays while the debuffs go like on any death.
 		s.deathLoss, s.duelDeathMark = -1, false
 	}
 	s.startRebirthTimer()
@@ -364,8 +364,7 @@ func (s *Session) clearBuffsOnDeath() {
 			gone = append(gone, b)
 			continue
 		}
-		if b.MapCurse || duelDeath && (b.Effect != typeEffectDebuff ||
-			b.SkillID > 200 && b.SkillLevel != db.NPCSkillWireLevel) {
+		if b.MapCurse || duelDeath && b.Effect != typeEffectDebuff {
 			kept = append(kept, b)
 			continue
 		}
