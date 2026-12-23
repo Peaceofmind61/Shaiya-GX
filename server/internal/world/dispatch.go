@@ -39,7 +39,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 	case 0x2202, 0x2203, 0x2205, 0x2206, 0x2209, 0x220a, 0x220b, 0x220c:
 		s.handleSocial(op, p)
 	case packet.AccountFaction:
-		if len(p) >= 3 && p[2] <= FactionDark && (s.faction == FactionNone || s.faction == p[2]) {
+		if len(p) >= 3 && p[2] <= FactionDark && (s.faction == p[2] || s.reportedFaction() == FactionNone) {
 			if s.faction == p[2] {
 				s.send(buildAccountFaction(s.faction), "0x0109 account faction selected")
 				return nil
@@ -49,6 +49,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 				return nil
 			}
 			s.faction = p[2]
+			s.sendRoster() // pending deletions of the other faction are gone
 			s.send(buildAccountFaction(s.faction), "0x0109 account faction selected")
 		}
 	case packet.CreateCharacter:
@@ -59,6 +60,12 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 			ok, err := db.DeleteCharacter(s.accountID, id)
 			s.logErr("delete character", err)
 			s.send(buildCharResult(packet.DeleteCharacter, ok, id), "0x0103 delete character")
+			if ok {
+				s.refreshCharacters()
+				if s.faction != FactionNone && s.reportedFaction() == FactionNone {
+					s.send(buildAccountFaction(FactionNone), "0x0109 account faction open")
+				}
+			}
 		}
 	case packet.RestoreCharacter:
 		if len(p) >= 6 {

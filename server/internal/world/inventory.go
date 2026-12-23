@@ -642,7 +642,7 @@ func (s *Session) mobGoldBonus(amount uint32) uint32 {
 
 // handlePickupItem (0x0205): map item id.
 func (s *Session) handlePickupItem(p []byte) {
-	if len(p) < 6 || s.char == nil {
+	if len(p) < 6 || s.char == nil || s.dead || s.char.CurrentHP == 0 {
 		return
 	}
 	ch := s.char

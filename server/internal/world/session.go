@@ -739,11 +739,31 @@ func (s *Session) handshake(f []byte) error {
 }
 
 func (s *Session) sendCharacterSelect() {
+	s.sendRoster()
+	s.send(buildAccountFaction(s.reportedFaction()), "0x0109 account faction")
+}
+
+func (s *Session) refreshCharacters() {
 	chars, err := db.CharactersForAccount(s.accountID)
 	if err != nil {
 		s.log.Printf("GX Server World failed to list characters: %v", err)
+		return
 	}
 	s.characters = chars
+}
+
+// reportedFaction is the stored faction, or FactionNone while the account has
+// no live character: it may then pick either one again.
+func (s *Session) reportedFaction() uint8 {
+	if slices.ContainsFunc(s.characters, func(c db.Character) bool { return !c.PendingDelete }) {
+		return s.faction
+	}
+	return FactionNone
+}
+
+func (s *Session) sendRoster() {
+	s.refreshCharacters()
+	chars := s.characters
 	if s.faction != FactionNone {
 		var enchants proto.SelectEnchants
 		var frames [][][]byte // each slot frame, then its cosmetic equipment frames
@@ -778,7 +798,6 @@ func (s *Session) sendCharacterSelect() {
 			}
 		}
 	}
-	s.send(buildAccountFaction(s.faction), "0x0109 account faction")
 }
 
 // selectEnchantsFrame puts the packet's body in a length-prefixed frame.

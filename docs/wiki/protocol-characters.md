@@ -1185,7 +1185,7 @@ if op == proto.CharacterSkills {
 
 **`0x0109` — AccountFaction**
 
-Sends the account faction during character selection. The request body contains one faction byte. The world accepts the original faction or an initial choice for an unassigned account.
+Sends the account faction during character selection. The request body contains one faction byte. The world accepts the original faction, or either one for an unassigned account and for an account with no live character (changing faction makes pending deletions final).
 
 Declarations: [packet.AccountFaction](../../server/internal/packet/packet.go#L36), [proto.AccountFaction](../../internal/proto/opcodes.go#L19).
 

@@ -764,7 +764,7 @@ func (s *Session) awardQuest(q *activeQuest, variant uint8, ctx uint32) {
 	gained := change.After.Money - change.Before.Money // less than authored at the cap
 	credited := applyExperienceAward(&change.After, exp, s.perfectParty())
 	levels := change.After.Level - change.Before.Level
-	if levels > 0 {
+	if levels > 0 && !s.dead && change.After.CurrentHP > 0 { // rebirth refills the dead
 		st := StatsFor(&change.After, s.equipment())
 		change.After.CurrentHP, change.After.CurrentMP, change.After.CurrentSP = st.MaxHP, st.MaxMP, st.MaxSP
 	}

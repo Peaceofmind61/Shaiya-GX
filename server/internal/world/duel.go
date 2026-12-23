@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -427,8 +428,11 @@ func (s *Session) duelReady(action uint8) {
 		if theirsOK := pruneWagerLocked(o, me, theirs); !mineOK || !theirsOK {
 			return
 		}
-		s.exchangeWagerSelf()
-		exchangeWagerOther(o, s.log)
+		if err := s.commitWagers(o, theirs); err != nil {
+			s.logErr("duel wager transaction", err)
+			cancelReadyLocked(me, o)
+			return
+		}
 		ox, oz := o.PositionXZ()
 		center := [2]float32{(s.char.PosX + ox) / 2, (s.char.PosZ + oz) / 2}
 		deadline := time.Now().Add(duelCountdownTime)
@@ -577,74 +581,80 @@ func (s *Session) duelCloseWindow() {
 	}
 }
 
-// takeWager is ExchangePvP over one inventory: the gold (up to what the
-// owner has) and each picked item move into the held wager; a partial
-// stack becomes a new item without quality or gems. It returns the 0x0206
-// packets.
-func takeWager(charID uint32, d *duelState, items *[]db.Item, money uint32) ([][]byte, uint32) {
-	var out [][]byte
-	gold := min(d.money, money)
-	d.heldMoney = gold
+// wagerPlan is ExchangePvP over one inventory, computed without touching it.
+type wagerPlan struct {
+	items, held []db.Item
+	packets     [][]byte
+	gold        uint32
+}
+
+// planWager takes the gold (up to what the owner has) and each picked item;
+// a partial stack becomes a new item without quality or gems.
+func planWager(d *duelState, items []db.Item, money uint32) wagerPlan {
+	plan := wagerPlan{items: slices.Clone(items), gold: min(d.money, money)}
 	for _, pk := range d.picks {
 		if pk == nil {
 			continue
 		}
-		i := findItem(*items, pk.Bag, pk.Slot)
+		i := findItem(plan.items, pk.Bag, pk.Slot)
 		if i < 0 {
 			continue
 		}
-		it := &(*items)[i]
+		it := &plan.items[i]
 		def := db.MustDefs().Item(it.Type, it.TypeID)
-		whole := (def != nil && def.Count == 1 && it.Count == 1) || pk.Count == it.Count
-		if whole {
+		if (def != nil && def.Count == 1 && it.Count == 1) || pk.Count == it.Count {
 			held := *it
 			held.UID, held.Bag, held.Slot = 0, 0, 0
-			d.held = append(d.held, held)
-			_ = db.DeleteCharacterItems(charID, it.UID)
-			out = append(out, buildRemoveItem(it, true))
-			*items = append((*items)[:i], (*items)[i+1:]...)
+			plan.held = append(plan.held, held)
+			plan.packets = append(plan.packets, buildRemoveItem(it, true))
+			plan.items = append(plan.items[:i], plan.items[i+1:]...)
 			continue
 		}
 		if pk.Count > it.Count {
 			continue
 		}
 		it.Count -= pk.Count
-		_ = db.SaveCharacterItem(charID, it)
-		held := db.Item{Type: it.Type, TypeID: it.TypeID, Count: pk.Count, MakeTime: time.Now(), MakeType: "T"}
-		d.held = append(d.held, held)
-		out = append(out, buildRemoveItem(it, false))
+		plan.held = append(plan.held, db.Item{Type: it.Type, TypeID: it.TypeID, Count: pk.Count, MakeTime: time.Now(), MakeType: "T"})
+		plan.packets = append(plan.packets, buildRemoveItem(it, false))
 	}
-	d.picks = [duelWagerSlots]*duelPick{}
-	return out, gold
+	return plan
 }
 
-// exchangeWagerSelf runs ExchangePvP on this session's own inventory.
-func (s *Session) exchangeWagerSelf() {
+func (p wagerPlan) change(charID uint32, before []db.Item) db.WagerChange {
+	return db.WagerChange{CharID: charID, Before: before, After: p.items, Gold: p.gold}
+}
+
+func (d *duelState) hold(p wagerPlan) {
+	d.held, d.heldMoney = p.held, p.gold
+	d.picks = [duelWagerSlots]*duelPick{}
+}
+
+// commitWagers moves both wagers out of the two inventories in one
+// transaction. theirs is the opponent's stored inventory; its session reloads
+// with the trade-refresh mailbox.
+func (s *Session) commitWagers(o *ConnectedPlayer, theirs []db.Item) error {
 	me := s.player
-	pk, gold := takeWager(s.char.ID, &me.duel, &s.items, s.char.Money)
-	if gold > 0 {
-		s.char.Money -= gold
-		s.persist()
+	mine := planWager(&me.duel, s.items, s.char.Money)
+	other := planWager(&o.duel, theirs, o.Snapshot().Money)
+	if err := db.CommitWagers(mine.change(s.char.ID, s.items), other.change(o.CharacterID, theirs)); err != nil {
+		return err
+	}
+	me.duel.hold(mine)
+	o.duel.hold(other)
+	s.items = mine.items
+	s.char.Money -= mine.gold
+	if mine.gold > 0 {
+		s.syncPlayer()
 		s.send(buildSetMoney(s.char.Money), "0x0213 duel wager gold")
 	}
-	for _, p := range pk {
+	for _, p := range mine.packets {
 		s.send(p, "0x0206 duel wager item")
 	}
 	me.UpdateItems(s.items)
 	s.send(duelByte(0x2408, 0), "0x2408 duel window done")
-}
-
-// exchangeWagerOther runs ExchangePvP for the opponent through the
-// database; its session reloads with the trade-refresh mailbox.
-func exchangeWagerOther(o *ConnectedPlayer, log logPrinter) {
-	items, err := db.CharacterItems(o.CharacterID)
-	if err != nil {
-		log.Printf("GX Server World duel wager load failed: %v", err)
-		items = nil
-	}
-	pk, gold := takeWager(o.CharacterID, &o.duel, &items, o.Snapshot().Money)
-	o.QueueTradeRefresh(pk, -int64(gold))
+	o.QueueTradeRefresh(other.packets, -int64(other.gold))
 	o.Send(duelByte(0x2408, 0), "0x2408 duel window done")
+	return nil
 }
 
 // tickDuel is PvPChkLeaveByTime and the session's part of PvPModeEnd.

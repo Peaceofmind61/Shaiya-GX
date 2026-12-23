@@ -128,6 +128,46 @@ func sameInventory(a, b []Item) bool {
 	return len(byUID) == 0
 }
 
+// WagerChange is what one duellist stakes.
+type WagerChange struct {
+	CharID        uint32
+	Before, After []Item
+	Gold          uint32
+}
+
+// CommitWagers debits both duellists together or neither.
+func CommitWagers(wagers ...WagerChange) error {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	return withTx(c, pool, func(tx *sql.Tx) error {
+		for _, w := range wagers {
+			actual, err := characterItems(c, tx, w.CharID)
+			if err != nil {
+				return err
+			}
+			if !sameInventory(actual, w.Before) {
+				return fmt.Errorf("wager inventory changed")
+			}
+			change := CharacterChange{Before: Character{ID: w.CharID}, After: Character{ID: w.CharID}, ItemsBefore: w.Before, ItemsAfter: w.After}
+			if err := writeInventoryChange(c, tx, change); err != nil {
+				return err
+			}
+			result, err := tx.ExecContext(c, "UPDATE PS_GameData_Chars SET Money=Money-?2 WHERE CharID=?1 AND Del=0 AND Money>=?2", w.CharID, int64(w.Gold))
+			if err != nil {
+				return err
+			}
+			if err := requireOne(result); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func writeInventoryChange(c context.Context, tx *sql.Tx, change CharacterChange) error {
 	before, after := map[int64]Item{}, map[int64]Item{}
 	positions := map[[2]uint8]bool{}
