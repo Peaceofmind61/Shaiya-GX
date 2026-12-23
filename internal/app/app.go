@@ -803,7 +803,7 @@ func (a *App) Update(in *platform.Input, w, h int, dt float64) {
 		}
 		in, w, h = &virtual, int(math.Round(float64(w)/scale)), int(math.Round(float64(h)/scale))
 	}
-	a.updatePing(in, w, h)
+	a.updatePing()
 	switch a.screen {
 	case screenLogin:
 		if a.updateAccountMessage(in, w, h) {
@@ -1029,7 +1029,6 @@ func (a *App) drawInterface(w, h int) {
 		a.drawMallConfirm(w, h)
 	}
 	if !a.cfg.ParityCapture {
-		a.drawPing(w, h)
 		a.drawPerformance(w)
 	}
 	a.sprites.End()

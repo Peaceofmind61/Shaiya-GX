@@ -31,8 +31,8 @@ Press **H** to toggle white catalog IDs. Monster IDs appear on nameplates alread
 ## Latency meter
 
 The world shows the round trip to the server as `Ping: N ms`, measured once a
-second. It starts under the minimap clock; drag it to move it and the position
-is remembered.
+second. It is part of the system line at the top, after the graphics API, and is
+colour-coded like the other metrics.
 
 ## Recent recovered parameters
 

@@ -114,6 +114,10 @@ func (a *App) drawSystemInfo(w, y int) {
 		}
 		width += a.font.Width(item.text)
 	}
+	ping, pingColor := a.pingReading()
+	if ping != "" {
+		width += a.font.Width(separator) + max(a.font.Width(pingSlot), a.font.Width(ping))
+	}
 	x := max(2, (w-width)/2)
 	for i, item := range p.system {
 		if i > 0 {
@@ -126,6 +130,10 @@ func (a *App) drawSystemInfo(w, y int) {
 		}
 		a.font.DrawOutlined(a.sprites, item.text, x, y, performanceNeutral)
 		x += a.font.Width(item.text)
+	}
+	if ping != "" {
+		a.font.DrawOutlined(a.sprites, separator, x, y, performanceNeutral)
+		a.font.DrawOutlined(a.sprites, ping, x+a.font.Width(separator), y, pingColor)
 	}
 }
 
