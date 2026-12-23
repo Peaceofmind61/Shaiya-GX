@@ -24,9 +24,8 @@ type daySky struct {
 // The sun and moon stay low so the light they cast falls across the scenery.
 var daySkies = [7]daySky{
 	// Morning: a clear celeste sky over a vanilla horizon, with a yellow sun.
-	// Stars below zero select the dawn painting.
-	{zenith: render.V3{.33, .48, .80}, horizon: render.V3{.99, .80, .58}, glow: render.V3{1, .84, .50},
-		light: render.V3{1.07, .98, .89}, lift: render.V3{.020, .012, .022}, sun: render.V3{.86, .16, .48}, disc: .048, stars: -1, rays: 1.1},
+	{zenith: render.V3{.24, .50, .84}, horizon: render.V3{.86, .84, .72}, glow: render.V3{.98, .86, .50},
+		light: render.V3{1.05, 1.0, .91}, lift: render.V3{.016, .014, .008}, sun: render.V3{.86, .18, .48}, disc: .045, rays: 1.0},
 	{zenith: render.V3{.15, .39, .75}, horizon: render.V3{.57, .72, .86}, glow: render.V3{.92, .88, .76},
 		light: render.V3{1.03, 1.02, 1}, sun: render.V3{0, .33, .944}, disc: .035, rays: .75},
 	// Afternoon: an ordinary warm afternoon, the sun sinking in the west.
