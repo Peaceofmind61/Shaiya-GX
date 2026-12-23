@@ -725,7 +725,9 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			speed *= gm.TurboMultiplier
 		}
 		v.stepDT = min(moveDT, float64(remaining)/float64(max(speed, .0001)))
-		moving = v.step(dir.Scale(min(speed*float32(moveDT), remaining)))
+		// Blocked by a wall, the character keeps running in place as in the
+		// original: the step may not move it, but it is still moving.
+		v.step(dir.Scale(min(speed*float32(moveDT), remaining)))
 	}
 	if dashing {
 		// Server-authored dash already placed the actor.
