@@ -467,7 +467,7 @@ class and race defaults, automatic level gains and assigned points.
 Equipment and combat effects contribute to the signed modifier beside it.
 Bonuses are yellow, penalties are red, and zero modifiers are omitted.
 
-In the expanded Status window, tap **+** to allocate one point or hold it to add ten points per second after a short delay. **Apply** sends the draft to World for confirmation.
+In the expanded Status window, tap **+** to allocate one point or hold it to keep adding: it starts at ten points per second and accelerates over three seconds to 100 per second (a GX addition; **−** stays at ten per second). **Apply** sends the draft to World for confirmation.
 
 Status (T) shows server-confirmed kills, deaths, duel victories and defeats.
 Its Title field uses the same rank table as the world icon: ranks 1-15 combine

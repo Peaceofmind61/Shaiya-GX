@@ -33,6 +33,7 @@ type Status struct {
 	heldStep             int // one-based index of the button that owns the press
 	repeatIn             float64
 	repeated             bool
+	repeatCount          int // repeats since the press, for the acceleration
 	Expanded             bool
 	Draft                proto.StatPoints
 }
@@ -200,7 +201,7 @@ func (v *Status) Update(in *platform.Input, w, h int, state StatusState, dt floa
 		if pointer.Pressed {
 			// Native repeat buttons (mode 5, 0x527450) act on the press itself and
 			// then every 100 ms while held: no initial delay.
-			v.heldStep, v.repeatIn = i+1, statRepeatInterval
+			v.heldStep, v.repeatIn, v.repeatCount = i+1, statRepeatInterval, 0
 			v.stepStat(i, state, 1)
 			in.NotifyButtonClicked()
 		}
@@ -226,6 +227,10 @@ func (v *Status) Update(in *platform.Input, w, h int, state StatusState, dt floa
 
 const statRepeatInterval = .1
 
+// A held plus button speeds up from 1 to statRepeatMaxStep points per repeat
+// over statRampRepeats repeats (3 s), a GX addition; minus stays at 1.
+const statRepeatMaxStep, statRampRepeats = 10, 30
+
 // stepStat moves one allocation row by n points: even buttons add, odd ones
 // take back, both bounded by the free points, the 16-bit cap and the draft.
 func (v *Status) stepStat(i int, state StatusState, n int) {
@@ -246,7 +251,15 @@ func (v *Status) repeatStatPoint(i int, state StatusState, dt float64) bool {
 	}
 	repeats := 1 + int((-v.repeatIn+1e-9)/statRepeatInterval)
 	v.repeatIn += float64(repeats) * statRepeatInterval
-	v.stepStat(i, state, repeats)
+	points := repeats
+	if i%2 == 0 {
+		points = 0
+		for range repeats {
+			v.repeatCount = min(v.repeatCount+1, statRampRepeats)
+			points += 1 + (statRepeatMaxStep-1)*v.repeatCount/statRampRepeats
+		}
+	}
+	v.stepStat(i, state, points)
 	v.repeated = true
 	return true
 }
