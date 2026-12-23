@@ -295,7 +295,7 @@ slightly, and faster and stronger in storms.
 Better Skies paints outdoor skies and lights the map for morning, midday, afternoon,
 sunset, dusk or night, following the computer's clock. Game masters can pick one
 with `/day 1` to `/day 7`; `/day 0` follows the clock again. Morning is a dawn: gold, apricot and periwinkle, a haloed sun with soft shafts,
-high combed cloud and low banks rimmed in gold. `/day 7` shows the aurora, a night sky of
+and rolling clouds that reshape as they drift, lit on the side facing the sun. `/day 7` shows the aurora, a night sky of
 northern lights that the clock never picks. Folding ribbons and patches of
 emerald, turquoise and blue move over a sky with a faint galaxy, with
 fine vertical rays and thin clouds lit from above. As their colour shifts from
