@@ -105,6 +105,11 @@ attacks. The attacker hits **85%** of the time. Equal accuracy and evasion
 give 0% effective evasion. With 100% evasion and 0% opposing accuracy, the
 defender avoids every ordinary hit before any PvE level adjustment.
 
+Skills with a fixed precision (`SuccessType` 1) skip accuracy and evasion, and
+the PvE level adjustment: they land on their own `SuccessValue` percentage,
+whatever the target's DEX or WIS. Blocks, immunities and monster resistances
+still apply.
+
 Use the ratings for the actual hit category. Melee and ranged draw from the
 same DEX curve and can have different skill bonuses. Magic uses WIS. Each
 rating starts at zero before attributes and bonuses.

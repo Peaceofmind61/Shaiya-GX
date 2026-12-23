@@ -141,8 +141,12 @@ func userHits(att, def *CharacterStats, kind int) bool {
 	return rollCombatChance(fullChance - effectiveEvasion(def.Evasion[kind], att.Accuracy[kind]))
 }
 
-// skillSuccess retains a definition's independent success roll. Accuracy
-// and evasion still apply, even to skills with a guaranteed catalog roll.
+// fixedPrecision marks a skill that lands on its own SuccessValue% alone:
+// accuracy and the target's evasion (DEX) play no part.
+func fixedPrecision(def *db.SkillDef) bool { return def.SuccessType == 1 }
+
+// skillSuccess is a definition's own success roll. Types other than fixed
+// precision still go through accuracy and evasion afterwards.
 func skillSuccess(def *db.SkillDef) bool {
 	return def.SuccessType < 1 || def.SuccessType > 3 || rollCombatChance(int64(def.SuccessValue)*100)
 }
@@ -156,15 +160,15 @@ func playerSkillHits(s *CharacterStats, m *mobCombat, md *db.MobDef, def *db.Ski
 			return false
 		}
 	}
-	return skillSuccess(def) && playerHits(s, m, int(def.Kind))
+	return skillSuccess(def) && (fixedPrecision(def) || playerHits(s, m, int(def.Kind)))
 }
 
 func mobSkillHits(m *mobCombat, def *db.SkillDef, s *CharacterStats) bool {
-	return skillSuccess(def) && mobHits(m, s, int(def.Kind))
+	return skillSuccess(def) && (fixedPrecision(def) || mobHits(m, s, int(def.Kind)))
 }
 
 func userSkillHits(att, def *CharacterStats, sk *db.SkillDef) bool {
-	return skillSuccess(sk) && userHits(att, def, int(sk.Kind))
+	return skillSuccess(sk) && (fixedPrecision(sk) || userHits(att, def, int(sk.Kind)))
 }
 
 const closeRangeDistance = 3.0
