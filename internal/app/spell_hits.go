@@ -36,6 +36,7 @@ func (a *App) holdSpellHit(r proto.SkillResult, d sdata.Skill) bool {
 		if r.HP > 0 || r.Result == 3 {
 			a.showCombatNumber(r.Target, r.HP, r.Result == 1, r.Result == 3, combatDamage)
 		}
+		a.showPoolDamage(r.Target, r.HP, r.SP, r.MP, r.Result == 1)
 	}}
 	return true
 }

@@ -252,14 +252,16 @@ func (s *Session) applyIncomingMobDamage(d pendingDamage) bool {
 	}
 	killed := false
 	shown := damage
+	var pools [2]uint16
 	if reflected {
 		shown = 0
 	} else {
 		killed = s.takeMobDamage(d, damage, &stats)
 		shown = s.assisted[0] // Health Assistant moves part of it to SP / MP
+		pools = s.assistedPools()
 	}
 	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius,
-		buildMobAttackCharacter(result, d.MobGlobalID, ch.ID, uint16(min(shown, 65535))), "0x0605 mob attack character")
+		buildMobAttackCharacter(result, d.MobGlobalID, ch.ID, uint16(min(shown, 65535)), pools[:]...), "0x0605 mob attack character")
 	if reflected {
 		s.reflectToMob(d.MobGlobalID, [3]uint16{uint16(min(damage, 65535)), 0, 0})
 	}

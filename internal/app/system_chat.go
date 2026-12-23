@@ -241,7 +241,18 @@ func (a *App) confirmedSystemChat(p []byte, previousMoney uint32) {
 		} else {
 			return
 		}
-		a.combatMessage(style, message, map[string]string{"t": target, "p": a.chatEntityName(r.Source), "v": number(uint32(r.HP))})
+		values := func(v string) map[string]string {
+			return map[string]string{"t": target, "p": a.chatEntityName(r.Source), "v": v}
+		}
+		if r.HP > 0 || r.SP|r.MP == 0 {
+			a.combatMessage(style, message, values(number(uint32(r.HP))))
+		}
+		// Health Assistant: the SP and MP taken, labelled.
+		for i, amount := range []uint16{r.MP, r.SP} {
+			if amount > 0 {
+				a.combatMessage(style, message, values(number(uint32(amount))+" "+a.combatPoolLabel(i+1, true)))
+			}
+		}
 	case proto.SkillUse, proto.SkillUseNoTarget, proto.SkillUserDrain, proto.SkillMobDrain, proto.SkillPartyMember, proto.SkillMobOther, proto.MobSkillUse, proto.MobSkillDrain, proto.MobSkillOther:
 		r := s.LastSkill
 		if r.Source != s.SelfID && r.Target != s.SelfID {

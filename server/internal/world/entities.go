@@ -1564,25 +1564,29 @@ func buildMobState(m *MapMob) []byte {
 	return w.MustFinish()
 }
 
-func buildCharacterMobAttack(characterID, mobID uint32, result uint8, damage uint16) []byte {
+func buildCharacterMobAttack(characterID, mobID uint32, result uint8, damage uint16, pools ...uint16) []byte {
 	w := packet.New(packet.CharacterMobAutoAttack)
 	w.U8(result)
 	w.U32(characterID)
 	w.U32(mobID)
 	w.U16(damage)
-	w.U16(0)
-	w.U16(0)
+	var spmp [2]uint16 // SP, MP taken by Health Assistant
+	copy(spmp[:], pools)
+	w.U16(spmp[0])
+	w.U16(spmp[1])
 	return w.MustFinish()
 }
 
-func buildMobAttackCharacter(result uint8, mobID, characterID uint32, damage uint16) []byte {
+func buildMobAttackCharacter(result uint8, mobID, characterID uint32, damage uint16, pools ...uint16) []byte {
 	w := packet.New(packet.MobAttackCharacter)
 	w.U8(result)
 	w.U32(mobID)
 	w.U32(characterID)
 	w.U16(damage)
-	w.U16(0)
-	w.U16(0)
+	var spmp [2]uint16 // SP, MP taken by Health Assistant
+	copy(spmp[:], pools)
+	w.U16(spmp[0])
+	w.U16(spmp[1])
 	return w.MustFinish()
 }
 

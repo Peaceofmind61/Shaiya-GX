@@ -24,7 +24,7 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 		return
 	}
 	var target uint32
-	var value uint16
+	var value, sp, mp uint16
 	critical := false
 	label := lblDamage
 	switch op {
@@ -59,6 +59,9 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 			}
 		}
 		a.playEntitySound(r.Target, skillHitSound(r))
+		if !ok || d.Effect != 2 {
+			sp, mp = r.SP, r.MP
+		}
 		if r.Result == 3 {
 			label = lblMiss
 		} else if ok && d.Effect == 2 {
@@ -66,10 +69,10 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 		}
 	case proto.SkillUserExtraDamage, proto.SkillExtraDamage:
 		r := a.state.LastSkillExtra
-		target, value = r.Target, r.HP
+		target, value, sp, mp = r.Target, r.HP, r.SP, r.MP
 	case proto.SkillUserReflectedDamage, proto.SkillMobReflectedDamage:
 		r := a.state.LastReflectedDamage
-		target, value = r.Target, r.HP
+		target, value, sp, mp = r.Target, r.HP, r.SP, r.MP
 		label = lblReflected
 	case proto.MobPeriodicDamage, proto.SkillKeep:
 		r := a.state.LastPeriodicEffect
@@ -103,6 +106,7 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 	default:
 		return
 	}
+	a.showPoolDamage(target, value, sp, mp, critical)
 	if label != lblMiss && value == 0 {
 		return
 	}

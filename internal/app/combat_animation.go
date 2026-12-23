@@ -307,6 +307,7 @@ func (a *App) presentMobAttack(impact mobAttackImpact) {
 		a.cameraShake(.2)
 	}
 	a.showCombatNumber(r.Target, r.HP, r.Result == 1, r.Result == 3, combatDamage)
+	a.showPoolDamage(r.Target, r.HP, r.SP, r.MP, r.Result == 1)
 }
 
 func (a *App) reactToMobHit(m *mobActor) {
@@ -351,6 +352,7 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 			if hp > 0 || sp == 0 && mp == 0 {
 				a.showBlowNumber(result.Target, hp, result.Result == 1, result.Result == 3)
 			}
+			a.showPoolDamage(result.Target, hp, sp, mp, result.Result == 1)
 			a.landDeath(result.Target, attacker)
 		}
 	}

@@ -127,6 +127,7 @@ func (a *App) finishPhysicalProjectile(p *physicalProjectile) {
 	} else {
 		a.emitCombatNumberAt(p.destination.Add(render.V3{0, p.numberHeight - .9, 0}), uint32(r.HP), r.Result == 1, r.Result == 3, combatDamage)
 	}
+	a.showPoolDamage(r.Target, r.HP, r.SP, r.MP, r.Result == 1)
 	if r.HP > 0 && r.Result <= 1 {
 		a.playSound(p.hitSound, p.destination[0], p.destination[2])
 		a.playSound(p.skillHitSound, p.destination[0], p.destination[2])

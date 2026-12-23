@@ -251,14 +251,16 @@ func (s *Session) applyUserHit(h pendingUserHit) bool {
 		code = attackResultCritical
 	}
 	killed, shown := false, damage
+	var pools [2]uint16
 	if mirrored {
 		shown = 0
 	} else {
 		killed = s.takeUserDamage(h.AttackerID, damage)
 		shown = s.assisted[0]
+		pools = s.assistedPools()
 	}
 	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius,
-		buildCharacterUserAttack(h.AttackerID, ch.ID, code, uint16(min(shown, 65535))), "0x0502 user attack")
+		buildCharacterUserAttack(h.AttackerID, ch.ID, code, uint16(min(shown, 65535)), pools[:]...), "0x0502 user attack")
 	if mirrored && attacker != nil {
 		attacker.QueueUserHit(pendingUserHit{AttackerID: ch.ID, Reflected: true, Damage: [3]uint32{damage, 0, 0}})
 	}
@@ -319,13 +321,15 @@ func (s *Session) afterUserDamage(killerID uint32, killed bool) {
 	s.log.Printf("GX Server World character died character_id=%d killer_character_id=%d", ch.ID, killerID)
 }
 
-func buildCharacterUserAttack(attackerID, targetID uint32, result uint8, damage uint16) []byte {
+func buildCharacterUserAttack(attackerID, targetID uint32, result uint8, damage uint16, pools ...uint16) []byte {
 	w := packet.New(packet.CharacterUserAutoAttack)
 	w.U8(result)
 	w.U32(attackerID)
 	w.U32(targetID)
 	w.U16(damage)
-	w.U16(0)
-	w.U16(0)
+	var spmp [2]uint16 // SP, MP taken by Health Assistant
+	copy(spmp[:], pools)
+	w.U16(spmp[0])
+	w.U16(spmp[1])
 	return w.MustFinish()
 }

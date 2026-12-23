@@ -40,3 +40,8 @@ func (s *Session) absorbHealthAssist(hp uint32) uint32 {
 	s.assisted = [3]uint32{rest, sp, mp}
 	return rest
 }
+
+// assistedPools is the SP and MP the last hit took.
+func (s *Session) assistedPools() [2]uint16 {
+	return [2]uint16{uint16(min(s.assisted[1], 65535)), uint16(min(s.assisted[2], 65535))}
+}

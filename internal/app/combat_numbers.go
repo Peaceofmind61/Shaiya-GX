@@ -88,6 +88,32 @@ func (a *App) showDrainRecovery(source uint32, hp, sp, mp uint16, critical bool)
 	}
 }
 
+// showPoolDamage shows the SP and MP a hit took (Health Assistant), in the
+// gauge colours, above the HP number when there is one.
+func (a *App) showPoolDamage(target uint32, hp, sp, mp uint16, critical bool) {
+	if a.wv == nil || sp|mp == 0 {
+		return
+	}
+	point, ok := a.effectPosition(target)
+	if !ok {
+		return
+	}
+	point[1] += a.combatNumberHeight(target)
+	spacing := float32(.4)
+	if critical {
+		spacing = .8
+	}
+	if hp > 0 {
+		point[1] += spacing
+	}
+	for i, amount := range [...]uint16{sp, mp} {
+		if amount > 0 {
+			a.emitCombatNumberAt(point, uint32(amount), critical, false, combatHealSP+combatNumberKind(i))
+			point[1] += spacing
+		}
+	}
+}
+
 func (a *App) emitCombatNumberAt(point render.V3, amount uint32, critical, missed bool, kind combatNumberKind) {
 	if a.wv == nil || amount == 0 && !missed {
 		return
