@@ -25,15 +25,19 @@ type playerMovement struct {
 	jumpAt                 time.Time
 	credit                 float64
 	speedCorrectionPending bool
-	jumping                bool
-	jumpBase               float32
-	idleSince              time.Time
-	motion                 uint8
-	direction              uint16
-	falling                bool
-	dashFrom, dashTo       mapgeometry.Position
-	dashUntil              time.Time
-	ladderExitUntil        time.Time
+	// A runner learns of an attack stop after the server commits it. Samples
+	// still in flight may finish that stretch instead of being rewound.
+	stopGraceUntil   time.Time
+	stopGraceLeft    float64
+	jumping          bool
+	jumpBase         float32
+	idleSince        time.Time
+	motion           uint8
+	direction        uint16
+	falling          bool
+	dashFrom, dashTo mapgeometry.Position
+	dashUntil        time.Time
+	ladderExitUntil  time.Time
 }
 
 const (
@@ -163,6 +167,12 @@ func (s *Session) correctMovement(reason string) {
 
 const heightRecovery = "height recovery"
 
+// stopInFlight marks an accepted sample that left before its sender heard of
+// the attack stop; it is not a new movement order.
+const stopInFlight = "attack stop in flight"
+
+const stopGrace = 300 * time.Millisecond
+
 // trackFall reports whether the character is falling on accepted positions.
 func (s *Session) trackFall(old, next mapgeometry.Position, horizontal float64) {
 	m := &s.movement
@@ -196,7 +206,9 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 	m.budgetAt = now
 	speed := s.movementSpeed()
 	attackPaused := now.Before(s.attackMoveUntil)
-	if attackPaused {
+	gap := math.Hypot(float64(x-m.pos[0]), float64(z-m.pos[2]))
+	inFlight := attackPaused && now.Before(m.stopGraceUntil) && gap > .00001 && gap <= m.stopGraceLeft
+	if attackPaused && !inFlight {
 		speed = 0
 	}
 	unlimited := turbo && speed > 0
@@ -208,7 +220,7 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 	}
 	reason := ""
 	distance := math.Hypot(dx, dz)
-	if attackPaused && distance > .00001 {
+	if attackPaused && !inFlight && distance > .00001 {
 		reason = "movement paused by attack"
 	}
 	// A Stinger ends wherever the client's collision stopped it on the
@@ -219,6 +231,10 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 		m.motion, m.direction, m.packetAt = motion, direction, now
 		s.commitMovement()
 		return true, ""
+	}
+	if inFlight {
+		m.stopGraceLeft -= distance
+		m.credit = distance
 	}
 	speedLimited := false
 	if unlimited {
@@ -314,6 +330,9 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 	// budget; give the next sample a chance before rewinding.
 	if limitedBySpeed && !pending && motion&0x3f != 0 && !m.jumping && shortfall <= rate*.1 {
 		return true, ""
+	}
+	if inFlight && reason == "" {
+		reason = stopInFlight
 	}
 	return true, reason
 }

@@ -20,6 +20,12 @@ func (s *Session) commitAttackStop(now time.Time) {
 	m := &s.movement
 	// Local patch: the attack stop also applies in the air, so a jumper stops in
 	// place while the swing or cast animation plays, exactly like on the ground.
+	m.stopGraceUntil, m.stopGraceLeft = time.Time{}, 0
+	if m.motion&0x3f != 0 && !m.jumping && !now.Before(s.attackMoveUntil) {
+		unsent := min(max(now.Sub(m.budgetAt), 0), 200*time.Millisecond)
+		m.stopGraceUntil = now.Add(stopGrace)
+		m.stopGraceLeft = float64(s.movementSpeed()) * (unsent + stopGrace).Seconds()
+	}
 	s.attackMoveUntil = now.Add(attackspeed.MovementPauseMilliseconds * time.Millisecond)
 	if m.ladder.Active {
 		m.ladder.Mode = mapgeometry.LadderHold

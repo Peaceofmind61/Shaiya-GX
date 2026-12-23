@@ -240,11 +240,15 @@ func (s *Session) handleCharacterMove(p []byte) {
 	if reason == heightRecovery {
 		return
 	}
+	inFlight := reason == stopInFlight
+	if inFlight {
+		reason = ""
+	}
 	dashLanding := !dashLandingUntil.IsZero() && s.movement.dashUntil.IsZero()
 	// GX also sends idle and jump-height snapshots. Horizontal movement can
 	// interrupt preparation even with the jump flag set.
-	moved := ch.PosX != oldX || ch.PosZ != oldZ
-	if proto.CastInterruptingMotion(motion) || moved {
+	moved := !inFlight && (ch.PosX != oldX || ch.PosZ != oldZ)
+	if !inFlight && proto.CastInterruptingMotion(motion) || moved {
 		s.cancelTravelCast()
 		if s.cast != nil && !(s.cast.hitGrace && s.compelled()) {
 			s.log.Printf("GX Server World cast interrupted by locomotion skill_number=%d motion=0x%02X from=(%.3f,%.3f) to=(%.3f,%.3f)", s.cast.number, motion, oldX, oldZ, ch.PosX, ch.PosZ)
