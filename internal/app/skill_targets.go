@@ -103,9 +103,9 @@ func (a *App) resolveSkillTarget(d sdata.Skill) uint32 {
 	}
 	best := float32(math.MaxFloat32)
 	for id, e := range a.state.Entities {
-		// Exclude allied mobs; players require confirmed duel hostility for auto-pick.
-		hostile := e.Kind == game.KindMob && !a.friendlyMob(e) || e.Kind == game.KindUser && a.state.Duel.Phase == game.DuelFighting && a.state.Duel.Opponent == id
-		if !hostile || !a.validSkillTarget(d, id) {
+		// Enemy mobs and players alike (faction, duel or guild duel); a
+		// concealed player stays unpicked.
+		if id == a.state.SelfID || e.Concealed || !a.selectedSkillEnemy(id) || !a.validSkillTarget(d, id) {
 			continue
 		}
 		pos := a.skillTargetPosition(e)
