@@ -27,6 +27,47 @@ type npcActor struct {
 	attackSerial uint64
 }
 
+// npcTitle is the line under an NPC's name (0x4cc4d0): a SysMsg by NPC
+// type, and for merchants by what they sell.
+func (a *App) npcTitle(def sdata.NPC) string {
+	id := 0
+	switch def.Type {
+	case 1:
+		id = 5154
+		switch m := def.MerchantType; {
+		case m >= 1 && m <= 5:
+			id = 5154 + int(m)
+		case m >= 6 && m <= 10:
+			id = [...]int{5305, 5362, 5363, 5364, 5418}[m-6]
+		case m == 15 || m == 16:
+			id = 5512
+		case m == 100:
+			id = 8010
+		case m == 117:
+			id = 5419
+		}
+	case 2, 3, 4, 5:
+		id = 5158 + int(def.Type)
+	case 6:
+		id = 5165
+	case 8:
+		id = 5166
+	case 10:
+		id = 5167
+	case 11:
+		id = 5168
+		if m := a.state.MapID; m >= 50 && m <= 52 {
+			id = 8009
+		}
+	case 13:
+		id = 5164
+	}
+	if id == 0 {
+		return ""
+	}
+	return a.tr(id)
+}
+
 func (a *App) npcPortrait(def sdata.NPC) *render.Texture {
 	portrait := a.assets.Texture(fmt.Sprintf("interface/NpcFace/%d.png", def.Model))
 	if portrait == nil {

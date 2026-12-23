@@ -594,10 +594,13 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.questUI, err = ui.NewQuestLog(a); err != nil {
 		return nil, err
 	}
+	a.questUI.TitleFont = a.tooltipHeadingFont
 	if a.questTrackerUI, err = ui.NewQuestTracker(a, a.OptionalInterface("quest_mini.png")); err != nil {
 		return nil, err
 	}
-	if a.npcQuestUI, err = ui.NewNPCQuest(a); err != nil {
+	if a.npcQuestUI, err = ui.NewNPCQuest(a); err == nil {
+		a.npcQuestUI.TitleFont = a.tooltipHeadingFont
+	} else {
 		return nil, err
 	}
 	if a.questConfirm, err = ui.NewMessage(a); err != nil {
