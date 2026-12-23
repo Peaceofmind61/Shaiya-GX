@@ -11,58 +11,38 @@ float skyNoise(vec2 p) {
  return mix(mix(skyHash(i), skyHash(i+vec2(1,0)), f.x), mix(skyHash(i+vec2(0,1)), skyHash(i+vec2(1,1)), f.x), f.y);
 }
 
-// The aurora is a glow held in the air above the land: the view ray is cut at
-// a stack of altitudes and each cut samples the same drifting ground plan, so
-// folds and patches gain height and perspective of their own.
+// The aurora is three wavering curtains around the sky and one patch overhead,
+// each a few noise lookups: it must stay as cheap as the rest of the sky.
 vec3 skyLinear(vec3 c) { return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 skyGamma(vec3 c) { return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
 
-float skyFbm2(vec2 p) {
- return skyNoise(p)*0.70 + skyNoise(p*2.13+11.7)*0.30;
-}
-float skyFbm(vec2 p) {
- return skyNoise(p)*0.62 + skyNoise(p*2.13+11.7)*0.26 + skyNoise(p*4.37-5.3)*0.12;
-}
-
-const int auroraSteps = 28;
-
 vec3 aurora3(vec3 dir, float time) {
- float pulse = gx.dayLift.w;
- // Near the horizon the cuts lie far apart and fine detail is smaller than a
- // pixel: widen the folds and calm the rays there, so nothing turns to grain.
- float open_ = smoothstep(0.04, 0.55, dir.y);
+ // Points on a circle give a heading with no seam.
+ vec2 around = dir.xz/max(length(dir.xz), 0.001);
+ float sway = skyNoise(around*2.3 + vec2(time*0.11, -time*0.07)) - 0.5;
+ float side = 1.0 - smoothstep(0.62, 0.95, dir.y);
  vec3 sum = vec3(0.0);
- vec2 mid = dir.xz*(1.4/(dir.y + 0.16));
- // Whole regions lean to emerald, turquoise or magenta.
- float region = skyNoise(mid*0.30 + vec2(2.0, time*0.040));
- vec3 low = mix(vec3(0.02, 1.0, 0.30), vec3(0.0, 0.75, 0.85), smoothstep(0.57, 0.76, region));
- vec3 high = mix(vec3(0.02, 0.55, 0.80), vec3(0.07, 0.22, 0.95), clamp(skyNoise(mid*0.47 - time*0.055)*2.4 - 1.05 + 0.25*pulse, 0.0, 1.0));
- for (int i = 0; i < auroraSteps; i++) {
-  float f = (float(i) + 0.5)/float(auroraSteps); // 0 the lower edge, 1 the top
-  vec2 at = dir.xz*((1.0 + 0.85*f)/(dir.y + 0.16));
-  // A slow swirl of the ground plan, so no edge stays straight.
-  vec2 q = at + (vec2(skyNoise(at*0.62 + vec2(time*0.110, time*0.031)), skyNoise(at*0.62 + vec2(5.2 - time*0.043, -time*0.095))) - 0.5)*1.5;
-  // Ribbons follow the middle contour of a noise field.
-  float ridge = 1.0 - abs(skyFbm2(q*0.85 + vec2(-time*0.065, time*0.038))*2.0 - 1.0);
-  float ribbon = pow(ridge, mix(5.0, 15.0, open_));
-  // Patches come and go along them, and some glow on their own.
-  float patches = smoothstep(0.40, 0.66, skyNoise(q*0.42 + vec2(time*0.085, 3.1 + time*0.027)));
-  float blot = smoothstep(0.68, 0.86, skyNoise(q*1.25 + vec2(8.0 + time*0.060, -time*0.150)));
-  float density = ribbon*(0.12 + 1.45*patches) + blot*patches*0.30;
-  if (density < 0.004) continue;
-  float rays = 1.0 + (skyNoise(q*9.0 + vec2(time*0.45, -time*0.28)) - 0.5)*1.3*open_;
-  // Waves of light run along the folds.
-  float surge = 0.35 + 1.30*smoothstep(0.20, 0.80, skyNoise(q*1.1 + vec2(-time*0.42, time*0.23)));
-  float height = smoothstep(0.0, 0.07, f)*exp(-f*3.3);
-  float crown = smoothstep(0.18, 0.75, f)*(1.0 - smoothstep(0.75, 1.0, f));
-  vec3 tone = mix(low, high, smoothstep(0.22, 0.70, f));
-  vec3 fringe = vec3(0.10, 0.55, 0.80)*smoothstep(0.0, 0.03, f)*(1.0 - smoothstep(0.03, 0.12, f))*blot;
-  sum += (tone*(height + crown*0.34) + fringe*0.5)*density*rays*surge;
+ for (int i = 0; i < 3; i++) {
+  float k = float(i);
+  float base = 0.09 + 0.17*k + 0.36*(skyNoise(around*(1.7 + 0.5*k) + vec2(k*7.3 + time*0.075, -time*0.050)) - 0.5) + 0.16*sway;
+  float rise = dir.y - base;
+  float body = smoothstep(-0.035, 0.020, rise)*exp(-max(rise, 0.0)*(8.5 + 1.5*k));
+  if (body*side < 0.01) continue;
+  // Blotches drift along the curtain and light it unevenly.
+  float patches = smoothstep(0.38, 0.72, skyNoise(around*3.4 + vec2(k*13.0 - time*0.17, dir.y*3.0 + sway*2.0)));
+  float rays = 0.40 + 1.20*skyNoise(around*(34.0 + 9.0*k) + vec2(sway*5.0 + time*0.40, k*3.0));
+  vec3 low = mix(vec3(0.02, 1.0, 0.32), vec3(0.0, 0.80, 0.82), smoothstep(0.0, 0.8, patches*0.4 + k*0.3 + sway));
+  vec3 tone = mix(low, vec3(0.05, 0.28, 0.95), smoothstep(0.05, 0.30, rise));
+  sum += tone*body*side*rays*(0.06 + 1.00*patches)*(1.0 - 0.18*k);
  }
- sum *= 7.2/float(auroraSteps);
- // Roll off the brightest folds without washing their colour out.
- float peak = max(max(sum.r, sum.g), max(sum.b, 0.0001));
- return sum*((1.0 - exp(-peak*1.35))/peak);
+ // Overhead, where headings converge, a slow patch takes over.
+ float high = smoothstep(0.35, 0.80, dir.y);
+ if (high > 0.0) {
+  vec2 at = dir.xz/(dir.y + 0.2)*1.9 + sway*1.6;
+  float blot = skyNoise(at + vec2(time*0.13, -time*0.08))*0.65 + skyNoise(at*2.3 - time*0.11)*0.35;
+  sum += vec3(0.01, 0.55, 0.62)*smoothstep(0.48, 0.82, blot)*high*0.42;
+ }
+ return sum*(0.85 + 0.20*gx.dayLift.w);
 }
 
 vec3 paintedSky(vec3 ray) {
@@ -97,7 +77,7 @@ vec3 paintedSky(vec3 ray) {
   // A faint galaxy and its dust of small stars cross the sky.
   float band = exp(-pow(dot(dir, vec3(0.52, -0.50, 0.69))*4.2, 2.0));
   vec2 plane = dir.xz/(dir.y + 0.6);
-  float cloudy = skyFbm(plane*5.0 + 17.0);
+  float cloudy = skyNoise(plane*9.0 + 17.0);
   float rise = smoothstep(0.02, 0.30, dir.y);
   c += vec3(0.055, 0.060, 0.120)*band*cloudy*cloudy*1.8*rise;
   vec2 fine = plane*520.0;
@@ -106,7 +86,7 @@ vec3 paintedSky(vec3 ray) {
   c += vec3(0.62, 0.70, 0.95)*dot1*step(0.985 - 0.03*band, seed)*0.55*rise;
   glowing = aurora3(dir, time)*aurora*smoothstep(0.015, 0.20, dir.y);
   // Light spilling along the horizon under the display.
-  c += vec3(0.0, 0.085, 0.075)*exp(-dir.y*9.0)*aurora*(0.55 + 0.45*skyNoise(plane*1.1 + time*0.02));
+  c += vec3(0.0, 0.065, 0.058)*exp(-dir.y*9.0)*aurora;
   c = skyGamma(clamp(skyLinear(c)*(1.0 - 0.35*min(dot(glowing, vec3(0.5)), 1.0)) + glowing, 0.0, 1.0));
  }
  float body = 1.0 - smoothstep(disc*0.85, disc, length(dir - sun));
