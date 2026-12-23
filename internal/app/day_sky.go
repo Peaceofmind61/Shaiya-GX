@@ -123,7 +123,7 @@ func (s daySky) lighting(seconds, overcast float32) (light, lift [4]float32) {
 	lift = [4]float32{s.lift[0], s.lift[1], s.lift[2], 0}
 	if strength := max(s.stars-1, 0); strength > 0 {
 		violet := .5 + .5*float32(math.Sin(float64(seconds)*(2*math.Pi/48)))
-		greenTint, violetTint := render.V3{.003, .016, .007}, render.V3{.014, .005, .018}
+		greenTint, violetTint := render.V3{.003, .016, .007}, render.V3{.007, .007, .021}
 		tint := greenTint.Add(violetTint.Sub(greenTint).Scale(violet))
 		for i := range tint {
 			lift[i] += tint[i] * strength * (1 - .65*overcast)

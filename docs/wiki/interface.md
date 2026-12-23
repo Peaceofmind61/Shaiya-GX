@@ -296,9 +296,9 @@ Better Skies paints outdoor skies and lights the map for morning, midday, aftern
 sunset, dusk or night, following the computer's clock. Game masters can pick one
 with `/day 1` to `/day 7`; `/day 0` follows the clock again. `/day 7` shows the aurora, a night sky of
 northern lights that the clock never picks. Folding ribbons and patches of
-emerald, turquoise, blue and magenta drift over a sky with a faint galaxy, with
+emerald, turquoise and blue move over a sky with a faint galaxy, with
 fine vertical rays and thin clouds lit from above. As their colour shifts from
-green to violet, it subtly tints the landscape. A badge at the lower left of the minimap shows the
+green to blue, it subtly tints the landscape. A badge at the lower left of the minimap shows the
 time of day in force. At night, and faintly at dusk, map effects and weapon
 enchantments light their surroundings with their own colour. Dust, smoke, steam,
 fog and mist map effects do not. At full night their lights reach 16% farther and
