@@ -303,7 +303,7 @@ func (m *Minimap) drawSmallMarkers(s render.QuadDrawer, markers []MapMarker, vie
 			nx, ny := dx/dist, dy/dist
 			cx, cy := x+MinimapAnchorX-MinimapCircleEdge, y+MinimapAnchorY-MinimapCircleEdge
 			if r, ok := s.(rotatedDrawer); ok && m.npcArrow != nil {
-				angle := -float32(math.Atan2(float64(nx), float64(-ny)))
+				angle := float32(math.Atan2(float64(nx), float64(-ny))) // the artwork points up
 				r.DrawRotated(m.npcArrow, cx+nx*57-8, cy+ny*57-8, 8, 12, angle, 0, 0, 1, 1, white)
 			}
 			s.Draw(texture, cx+nx*45-16, cy+ny*45-16, size, size, 0, 0, 1, 1, white)
