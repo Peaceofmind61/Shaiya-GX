@@ -117,6 +117,8 @@ type worldView struct {
 	autoRun                     bool
 	travel                      bool
 	approachTarget              uint32
+	approachKeys                string // movement keys held since the skill was pressed
+	approachKeysSeen            bool
 	worldPressActed             bool    // the world already acted on this left press
 	stepDT                      float64 // duration of the walking step being solved
 	attackSent                  bool    // a basic attack request may still be running on the server

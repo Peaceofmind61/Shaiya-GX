@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
@@ -62,6 +64,23 @@ func (a *App) approachLoot(id uint32) bool {
 // movement keys to be released.
 const skillApproachHold = 5
 
+// approachKeysHeld follows the movement keys that were already down when a
+// skill was pressed. It reports a new press, which is the player taking over.
+func (v *worldView) approachKeysHeld(in *platform.Input) (pressedAgain bool) {
+	held := ""
+	for _, key := range "WSADQE" {
+		if !in.Held(key) {
+			continue
+		}
+		if v.approachKeysSeen && !strings.ContainsRune(v.approachKeys, key) {
+			pressedAgain = true
+		}
+		held += string(key)
+	}
+	v.approachKeys, v.approachKeysSeen = held, true
+	return pressedAgain || in.HasKey(platform.KeyNumLock)
+}
+
 // Approach is visual prediction only. The request is sent once in reach and
 // server packets remain responsible for attacks, pickup and item removal.
 func (a *App) updateActionApproach(in *platform.Input) bool {
@@ -73,13 +92,19 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	if v.approachTarget == 0 || in.SuppressAutoRun {
 		return true
 	}
+	cancelled := len(v.approachSkill) != 0 && v.approachKeysHeld(in)
 	if in.Clicked {
 		v.approachTarget = 0
 		return true
 	}
+	if cancelled {
+		v.approachTarget, v.approachSkill, v.travel = 0, nil, false
+		return true
+	}
 	if a.state.Self.Dead || in.Held('W') || in.Held('S') || in.Held('A') || in.Held('D') || in.Held('Q') || in.Held('E') || in.HasKey(platform.KeyNumLock) {
 		// A skill pressed while still moving waits for the movement keys to
-		// be released, then approaches and goes out.
+		// be released, then approaches and goes out. Pressing one again
+		// cancels it (above).
 		if !a.state.Self.Dead && len(v.approachSkill) != 0 && a.clock-v.approachSkillAt < skillApproachHold {
 			return true
 		}
@@ -307,5 +332,7 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	a.wv.approachSkill, a.wv.approachLearned = packet, learned
 	a.wv.approachSkillAt = a.clock
 	a.updateActionApproach(&platform.Input{})
+	// The next frame's keys are the ones the skill was pressed with.
+	a.wv.approachKeys, a.wv.approachKeysSeen = "", false
 	return true
 }
