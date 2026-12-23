@@ -59,6 +59,18 @@ func NewHUD(t Textures) (*HUD, error) {
 }
 
 // progress clamps server values and avoids unsigned subtraction underflow.
+// targetFill keeps a sliver of bar on any living target. Monster.SData lists
+// some creatures with no HP, which the server gives 1: their bar is full.
+func targetFill(hp Resource) float32 {
+	if hp.Current == 0 {
+		return 0
+	}
+	if hp.Max == 0 {
+		return 1
+	}
+	return max(progress(hp.Current, 0, hp.Max), 3.0/140)
+}
+
 func progress(value, start, end uint32) float32 {
 	if end <= start || value <= start {
 		return 0
@@ -126,7 +138,7 @@ func (h *HUD) DrawTarget(s *render.Sprites, f *Font, state HUDState) {
 			s.Draw(h.elemental, float32(tx), float32(ty+14), 32, 32, uv.U0, uv.V0, uv.U1, uv.V1, white)
 		}
 		if state.TargetKnown {
-			n := progress(state.TargetHP.Current, 0, state.TargetHP.Max)
+			n := targetFill(state.TargetHP)
 			s.Draw(h.targetBar, float32(tx+41), float32(ty+45), 140*n, 16, 0, 0, 140*n/256, 1, white)
 			text := fmt.Sprintf("%d/%d", state.TargetHP.Current, state.TargetHP.Max)
 			if state.TargetHP.Max == 0 {
