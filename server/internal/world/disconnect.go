@@ -49,6 +49,7 @@ func (s *Session) beginDisconnectHold() bool {
 		return false
 	}
 	s.out.disconnected.Store(true)
+	s.duelForfeit()
 	s.logoutAt, s.nextBasicAttackAt = time.Time{}, time.Time{}
 	s.autoAttack, s.cast, s.pendingSkill, s.dash = false, nil, nil, nil
 	s.cancelMove()

@@ -38,6 +38,8 @@ import (
 //     0x2406 0 to the opponent. In all of these each wager drops back for
 //     its owner (ItemDropPvP). In state 5 those events close the window
 //     (0x2408 2 / 3) and in states 1-2 cancel the request (0x2402 3).
+//     GX: disconnecting or logging out of a started duel is a defeat, and
+//     wagers leave both inventories only with both sessions held.
 //   - A death whose top damager is the opponent (PvPGetDeathType 4) is
 //     PvPChkLoseDeath: both wagers drop for the winner, victories + 1 and
 //     defeats + 1 (up to 0xFFFF), 0x2405 1 to the winner and 2 to the
@@ -315,7 +317,7 @@ func (s *Session) duelRequest(target uint32) {
 		return
 	}
 	mapOK := realMap(ch.MapID) == 39 || realMap(ch.MapID) == 40
-	if t == nil || t == me || t.MapID() != ch.MapID || t.duel.state != duelNone || t.guildDuelState() != 0 ||
+	if t == nil || t == me || t.gone() || me.gone() || t.MapID() != ch.MapID || t.duel.state != duelNone || t.guildDuelState() != 0 ||
 		!gmPair && t.immune.Load() || t.vehicleState().State != proto.VehicleOff || tradeFor(target) != nil ||
 		(t.Faction() != s.faction && !mapOK) {
 		s.send(duelResult(0x2402, 2, target), "0x2402 duel refused")
@@ -415,34 +417,7 @@ func (s *Session) duelReady(action uint8) {
 		me.duel.ready = true
 		s.send(duelPacket(0x2409, func(w *packet.Writer) { w.U8(1); w.U8(0) }), "0x2409 duel ready")
 		o.Send(duelPacket(0x2409, func(w *packet.Writer) { w.U8(2); w.U8(0) }), "0x2409 duel ready")
-		if !o.duel.ready {
-			return
-		}
-		theirs, err := db.CharacterItems(o.CharacterID)
-		if err != nil {
-			s.log.Printf("GX Server World duel wager load failed: %v", err)
-			cancelReadyLocked(me, o)
-			return
-		}
-		mineOK := pruneWagerLocked(me, o, s.items)
-		if theirsOK := pruneWagerLocked(o, me, theirs); !mineOK || !theirsOK {
-			return
-		}
-		if err := s.commitWagers(o, theirs); err != nil {
-			s.logErr("duel wager transaction", err)
-			cancelReadyLocked(me, o)
-			return
-		}
-		ox, oz := o.PositionXZ()
-		center := [2]float32{(s.char.PosX + ox) / 2, (s.char.PosZ + oz) / 2}
-		deadline := time.Now().Add(duelCountdownTime)
-		for _, p := range []*ConnectedPlayer{me, o} {
-			p.duel.state, p.duel.center, p.duel.deadline = duelCountdown, center, deadline
-			p.gmDuel.Store(me.IsAdmin && o.IsAdmin)
-		}
-		frame := duelPacket(0x2403, func(w *packet.Writer) { w.F32(center[0]); w.F32(center[1]) })
-		me.Send(frame, "0x2403 duel countdown")
-		o.Send(frame, "0x2403 duel countdown")
+		s.tryStartDuelLocked(o)
 	case 1:
 		cancelReadyLocked(me, o)
 	case 2:
@@ -629,32 +604,86 @@ func (d *duelState) hold(p wagerPlan) {
 	d.picks = [duelWagerSlots]*duelPick{}
 }
 
-// commitWagers moves both wagers out of the two inventories in one
-// transaction. theirs is the opponent's stored inventory; its session reloads
-// with the trade-refresh mailbox.
-func (s *Session) commitWagers(o *ConnectedPlayer, theirs []db.Item) error {
+// Wager rule: inventories only change with both sessions held, so neither one
+// ever works on a stale copy. Anything doubtful leaves the duel unstarted, and
+// once it has started, walking out costs the wager: losing items is preferred
+// over any chance of copying them.
+
+// gone reports a user whose client is no longer connected.
+func (p *ConnectedPlayer) gone() bool {
+	return p.owner != nil && p.owner.out != nil && p.owner.out.disconnected.Load()
+}
+
+// tryStartDuelLocked takes both wagers once both sides are ready. It holds the
+// opponent's session while doing so; when that session is busy it returns and
+// tickDuel tries again.
+func (s *Session) tryStartDuelLocked(o *ConnectedPlayer) {
 	me := s.player
+	if !me.duel.ready || !o.duel.ready {
+		return
+	}
+	other := o.owner
+	if other == nil || other == s || !other.stateMu.TryLock() {
+		return
+	}
+	defer other.stateMu.Unlock()
+	if other.player != o || other.char == nil || other.dead || s.dead ||
+		other.persistenceFailed || s.persistenceFailed || o.gone() || me.gone() {
+		cancelReadyLocked(me, o)
+		return
+	}
+	mineOK := pruneWagerLocked(me, o, s.items)
+	if theirsOK := pruneWagerLocked(o, me, other.items); !mineOK || !theirsOK {
+		return
+	}
 	mine := planWager(&me.duel, s.items, s.char.Money)
-	other := planWager(&o.duel, theirs, o.Snapshot().Money)
-	if err := db.CommitWagers(mine.change(s.char.ID, s.items), other.change(o.CharacterID, theirs)); err != nil {
-		return err
+	theirs := planWager(&o.duel, other.items, other.char.Money)
+	if err := db.CommitWagers(mine.change(s.char.ID, s.items), theirs.change(other.char.ID, other.items)); err != nil {
+		s.logErr("duel wager transaction", err)
+		cancelReadyLocked(me, o)
+		return
 	}
-	me.duel.hold(mine)
-	o.duel.hold(other)
-	s.items = mine.items
-	s.char.Money -= mine.gold
-	if mine.gold > 0 {
+	s.takeWager(mine)
+	other.takeWager(theirs)
+	ox, oz := o.PositionXZ()
+	center := [2]float32{(s.char.PosX + ox) / 2, (s.char.PosZ + oz) / 2}
+	deadline := time.Now().Add(duelCountdownTime)
+	for _, p := range []*ConnectedPlayer{me, o} {
+		p.duel.state, p.duel.center, p.duel.deadline = duelCountdown, center, deadline
+		p.gmDuel.Store(me.IsAdmin && o.IsAdmin)
+	}
+	frame := duelPacket(0x2403, func(w *packet.Writer) { w.F32(center[0]); w.F32(center[1]) })
+	me.Send(frame, "0x2403 duel countdown")
+	o.Send(frame, "0x2403 duel countdown")
+}
+
+// takeWager applies a committed wager to this session, whose lock is held.
+func (s *Session) takeWager(p wagerPlan) {
+	s.player.duel.hold(p)
+	s.items = p.items
+	s.char.Money -= p.gold
+	if p.gold > 0 {
 		s.syncPlayer()
-		s.send(buildSetMoney(s.char.Money), "0x0213 duel wager gold")
+		s.player.Send(buildSetMoney(s.char.Money), "0x0213 duel wager gold")
 	}
-	for _, p := range mine.packets {
-		s.send(p, "0x0206 duel wager item")
+	for _, frame := range p.packets {
+		s.player.Send(frame, "0x0206 duel wager item")
 	}
-	me.UpdateItems(s.items)
-	s.send(duelByte(0x2408, 0), "0x2408 duel window done")
-	o.QueueTradeRefresh(other.packets, -int64(other.gold))
-	o.Send(duelByte(0x2408, 0), "0x2408 duel window done")
-	return nil
+	s.player.UpdateItems(s.items)
+	s.player.Send(duelByte(0x2408, 0), "0x2408 duel window done")
+}
+
+// duelForfeit ends a started duel as this user's defeat and cancels anything
+// earlier. Disconnecting or logging out never gives a wager back.
+func (s *Session) duelForfeit() {
+	if s.player == nil || s.char == nil {
+		return
+	}
+	state, opponent := duelStateOf(s.player)
+	if (state == duelCountdown || state == duelFighting) && s.duelLose(FindPlayerByID(opponent)) {
+		return
+	}
+	duelLeave(s.player, 0, false)
 }
 
 // tickDuel is PvPChkLeaveByTime and the session's part of PvPModeEnd.
@@ -684,6 +713,9 @@ func (s *Session) tickDuel() {
 	}
 	duelMu.Lock()
 	defer duelMu.Unlock()
+	if o := s.windowPeerLocked(); o != nil {
+		s.tryStartDuelLocked(o)
+	}
 	d := &me.duel
 	if d.state == duelNone || d.deadline.IsZero() || time.Now().Before(d.deadline) {
 		return
@@ -742,7 +774,7 @@ func (s *Session) duelCheckMove() {
 // duelDeath is PvPGetDeathType 4 + PvPChkLoseDeath for this (dead) user
 // killed by winner; false when the death is not the duel's.
 func (s *Session) duelDeath(winner *ConnectedPlayer) bool {
-	if !s.duelLose(winner) {
+	if s.player == nil || winner == nil || !duelFoes(s.player, winner) || !s.duelLose(winner) {
 		return false
 	}
 	s.duelDeathMark = true
@@ -757,7 +789,7 @@ func (s *Session) duelLose(winner *ConnectedPlayer) bool {
 	}
 	duelMu.Lock()
 	defer duelMu.Unlock()
-	if me.duel.state != duelFighting || me.duel.opponent != winner.CharacterID {
+	if me.duel.state != duelFighting && me.duel.state != duelCountdown || me.duel.opponent != winner.CharacterID {
 		return false
 	}
 	dropWagerLocked(winner, winner)

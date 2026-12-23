@@ -108,7 +108,6 @@ type ConnectedPlayer struct {
 	teleport         *pendingTeleport
 	summonOffer      *partySummonOffer
 	forced           *forcedTeleport // a GM's /asummon waiting for this user's session
-	tradeRefresh     *tradeRefresh
 	damage           []pendingDamage
 	lifeSkill        *pendingLifeSkill
 	soulKill         *pendingSoulKill
@@ -500,28 +499,6 @@ func (p *ConnectedPlayer) TakeTeleport() *pendingTeleport {
 	t := p.teleport
 	p.teleport = nil
 	return t
-}
-
-// tradeRefresh tells the other side of a completed trade to reload its
-// items and apply the money change itself (only the owner mutates its
-// character).
-type tradeRefresh struct {
-	Packets    [][]byte
-	MoneyDelta int64
-}
-
-func (p *ConnectedPlayer) QueueTradeRefresh(packets [][]byte, moneyDelta int64) {
-	p.mailMu.Lock()
-	p.tradeRefresh = &tradeRefresh{packets, moneyDelta}
-	p.mailMu.Unlock()
-}
-
-func (p *ConnectedPlayer) TakeTradeRefresh() *tradeRefresh {
-	p.mailMu.Lock()
-	defer p.mailMu.Unlock()
-	r := p.tradeRefresh
-	p.tradeRefresh = nil
-	return r
 }
 
 func (p *ConnectedPlayer) QueueDamage(d pendingDamage) {

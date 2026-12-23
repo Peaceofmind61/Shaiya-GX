@@ -65,7 +65,7 @@ Options remains nonmodal: opening it preserves keyboard movement and automatic t
 
 Click a binding in **Keys** or **Extra Hotkey**, press its new key and confirm with OK. Press Escape to cancel a pending assignment. **User Option → Invert Mouse** exchanges the two mouse buttons. Click walkable terrain or a model surface to move there while keeping the selected target. **F12** and **Print Screen** save a PNG in the `screenshot` directory next to the executable. The capture is written in the background, and the system chat shows the filename once it is saved.
 
-Duel movement checks use a 40-unit horizontal radius around the duel center. The wager window starts with the participants’ current midpoint.
+Duel movement checks use a 40-unit horizontal radius around the duel center. The wager window starts with the participants’ current midpoint. Disconnecting or logging out of a started duel counts as a defeat, so the wager goes to the opponent.
 
 Automatic movement, queued actions and network updates keep running while
 the client is out of focus. The client ignores new physical input until

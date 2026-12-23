@@ -763,13 +763,6 @@ func (s *Session) finalizeTrade(trade *tradeSession, partner *ConnectedPlayer) {
 		sendTradeCancel(me)
 		sendTradeCancel(partner)
 	}
-	// Legacy duel refreshes must be applied before planning with either actor.
-	if refresh := me.TakeTradeRefresh(); refresh != nil {
-		s.applyTradeRefresh(refresh)
-	}
-	if refresh := partner.TakeTradeRefresh(); refresh != nil {
-		other.applyTradeRefresh(refresh)
-	}
 	if !tradePeersEligible(me, partner) || !tradeInRange(me, partner) || !offerValid(s.items, &mine, s.char.Money) || !offerValid(other.items, &theirs, other.char.Money) {
 		cancel(fmt.Errorf("offer no longer valid"))
 		return

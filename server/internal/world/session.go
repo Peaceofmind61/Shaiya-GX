@@ -327,6 +327,7 @@ func (s *Session) leaveWorld(disconnect bool) bool {
 		s.closeMyShopView()
 		s.drainRewards(s.player)
 		s.tickPvP()
+		s.duelForfeit()
 		s.applyDuelWins()
 	}
 	s.reviveOnExit(s.exitDeathLoss())
@@ -502,9 +503,6 @@ func (s *Session) tick(idle bool) {
 		if t := p.TakeTeleport(); t != nil {
 			s.applyTeleport(t.MapID, t.X, t.Y, t.Z, "queued teleport")
 		}
-		if r := p.TakeTradeRefresh(); r != nil {
-			s.applyTradeRefresh(r)
-		}
 		if trade := p.takeTradeCommit(); trade != nil {
 			if other := FindPlayerByID(trade.partner(p.CharacterID)); other != nil {
 				s.finalizeTrade(trade, other)
@@ -586,24 +584,6 @@ func (s *Session) tick(idle bool) {
 	if !s.logoutAt.IsZero() && !time.Now().Before(s.logoutAt) {
 		s.handleLogout()
 	}
-}
-
-func (s *Session) applyTradeRefresh(r *tradeRefresh) {
-	items, err := db.CharacterItems(s.char.ID)
-	if err != nil {
-		s.log.Printf("GX Server World trade refresh failed: %v", err)
-		return
-	}
-	s.items = items
-	s.char.Money = uint32(min(max(int64(s.char.Money)+r.MoneyDelta, 0), db.MoneyCap))
-	s.persist()
-	if s.player != nil {
-		s.player.UpdateItems(s.items)
-	}
-	for _, p := range r.Packets {
-		s.send(p, "0x0206/0x0205 trade refresh item")
-	}
-	s.send(buildSetMoney(s.char.Money), "0x0213 trade refresh money")
 }
 
 // recoveryTick is CUser::UpdateRecover every 5 seconds: the mode seen at
