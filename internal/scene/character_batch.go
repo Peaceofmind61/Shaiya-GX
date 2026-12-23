@@ -379,18 +379,29 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 		// Opaque depths are complete. Keep the original actor/attachment/layer
 		// order among effects, with depth writes disabled throughout their pass.
 		before = render.DrawCalls()
-		s.BeginEffects()
 		for _, job := range b.weaponFX {
 			if enchant := job.attachment.enchant; enchant != nil && !job.attachment.hideEnchant {
 				addEnchantLight(s, enchant)
-				job.actor.submitWeaponEnchant(s, enchant)
 			}
 			if glow := job.attachment.glow; glow != nil && !job.attachment.hideGlow {
 				addGlowLight(s, glow, job.world)
-				glow.submitDraw(s)
 			}
 		}
-		s.EndEffects()
+		jobs := slices.Clone(b.weaponFX)
+		replay := func() {
+			for _, job := range jobs {
+				if enchant := job.attachment.enchant; enchant != nil && !job.attachment.hideEnchant {
+					job.actor.prepareWeaponEnchant(s.View, enchant, job.world, s.ActiveOcclusion())
+				}
+				if glow := job.attachment.glow; glow != nil && !job.attachment.hideGlow {
+					glow.prepareDraw(s.View, s.ActiveOcclusion(), nil)
+				}
+			}
+			submitWeaponEffects(s, jobs)
+		}
+		if !s.HoldEffect(replay) {
+			submitWeaponEffects(s, b.weaponFX)
+		}
 		b.Stats.WeaponFX += render.DrawCalls() - before
 		clear(b.weaponFX)
 		b.weaponFX = b.weaponFX[:0]
@@ -400,4 +411,17 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	clear(b.groups)
 	clear(b.cloaks)
 	b.groups, b.instances, b.cloaks = b.groups[:0], b.instances[:0], b.cloaks[:0]
+}
+
+func submitWeaponEffects(s *render.Scene3D, jobs []crowdWeaponEffect) {
+	s.BeginEffects()
+	for _, job := range jobs {
+		if enchant := job.attachment.enchant; enchant != nil && !job.attachment.hideEnchant {
+			job.actor.submitWeaponEnchant(s, enchant)
+		}
+		if glow := job.attachment.glow; glow != nil && !job.attachment.hideGlow {
+			glow.submitDraw(s)
+		}
+	}
+	s.EndEffects()
 }

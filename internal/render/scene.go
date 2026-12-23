@@ -20,6 +20,7 @@ type Scene3D struct {
 	occlusionWorlds      []M4
 	occlusionColors      [][4]float32
 	HideWeaponEffects    bool
+	held                 heldEffects
 	// NightGlow is how strongly effects light their surroundings; zero is off.
 	DimDungeonGlow      bool // Dungeon Environments is dimming this map
 	NightGlow           float32

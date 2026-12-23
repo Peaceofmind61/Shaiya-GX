@@ -2,6 +2,7 @@ package scene
 
 import (
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
@@ -27,6 +28,10 @@ func DrawEffects(s *render.Scene3D, effects []*Effect) {
 	if len(effects) == 0 {
 		return
 	}
+	// Callers reuse the slice, so a held draw keeps its own copy.
+	if s.HoldEffect(holdAll(s, effects)) {
+		return
+	}
 	view, occlusion := s.View, s.ActiveOcclusion()
 	frustum := render.ViewFrustum(view, s.VisibilityProjection())
 	parallelEffects(len(effects), func(i int) { effects[i].prepareDraw(view, occlusion, &frustum) })
@@ -36,6 +41,11 @@ func DrawEffects(s *render.Scene3D, effects []*Effect) {
 		effect.submitDraw(s)
 	}
 	s.EndEffects()
+}
+
+func holdAll(s *render.Scene3D, effects []*Effect) func() {
+	held := slices.Clone(effects)
+	return func() { DrawEffects(s, held) }
 }
 
 func parallelEffects(count int, work func(int)) {

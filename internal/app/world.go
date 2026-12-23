@@ -73,7 +73,6 @@ type worldView struct {
 	uiRightWindow               bool // the owned right press landed on a window, so holding it orbits the camera
 	npcs                        map[uint32]*npcActor
 	npcDrawEffects              []*scene.Effect
-	effectsLast                 bool // draw them after the blended grass
 	mapID                       uint16
 	gmPortalBlocked             bool
 	portalAt                    int // 1-based index of the portal already requested; 0 for none
@@ -1128,8 +1127,10 @@ func (a *App) drawWorldView(w, h int) {
 					v.draws.ReflectedTerrain = v.world.DrawGround(s)
 					return
 				}
+				s.HoldEffects()
 				a.drawWorldContents(reflectedEye, false)
 				v.world.DrawTranslucentVANI(s)
+				s.ReplayEffects(true)
 				v.world.RenderMapEffects(s)
 			})
 			s.CullProjection = render.M4{}
@@ -1150,8 +1151,10 @@ func (a *App) drawWorldView(w, h int) {
 		s.CaptureWaterTarget(v.waterReflection, s.FogColor, render.FullScreenRegion, func() {
 			s.ClipPlane = [4]float32{0, 1, 0, 0}
 			s.Begin()
+			s.HoldEffects()
 			a.drawWorldContents(eye, false)
 			v.world.DrawTranslucentVANI(s)
+			s.ReplayEffects(true)
 			v.world.RenderMapEffects(s)
 		})
 		s.ClipPlane = [4]float32{}
@@ -1164,8 +1167,8 @@ func (a *App) drawWorldView(w, h int) {
 	}
 	v.draws.Reflected = render.DrawCalls() - beforeReflection
 	// The blended grass writes over effects drawn before it, which keep no
-	// depth. Without water in view the effects can simply follow it.
-	v.effectsLast = !surfaceVisible
+	// depth, so they are held back until it is down.
+	s.HoldEffects()
 	s.Pushers = [render.GrassPushers][4]float32{}
 	if v.world.WLD == nil || !v.world.WLD.Dungeon { // dungeon "grass" is webs and stains
 		s.Pushers = v.grass.pushers(v, float32(a.frameDT))
@@ -1188,6 +1191,14 @@ func (a *App) drawWorldView(w, h int) {
 			s.CaptureWaterBackgroundRegion(reflectionRegion)
 		}
 	}
+	// With the surface seen from above, what is under it goes first, so the
+	// water covers it; the rest follows the grass.
+	splitEffects := surfaceVisible && !underwater
+	if splitEffects {
+		s.ClipPlane = [4]float32{0, -1, 0, scene.WaterSurfaceY}
+		s.ReplayEffects(false)
+		s.ClipPlane = [4]float32{}
+	}
 	// Water Surface Effect controls reflection/refraction, not water visibility.
 	if surfaceVisible {
 		s.RealisticWater = settings.RealisticWater
@@ -1202,12 +1213,11 @@ func (a *App) drawWorldView(w, h int) {
 	s.ClipPlane = [4]float32{}
 	v.draws.MapTranslucent = render.DrawCalls() - beforeVANI
 	v.draws.WorldGeometry += v.draws.MapTranslucent
-	if v.effectsLast {
-		v.effectsLast = false
-		if !a.editorPreview {
-			a.drawWorldEffects()
-		}
+	if splitEffects {
+		s.ClipPlane = [4]float32{0, 1, 0, -scene.WaterSurfaceY}
 	}
+	s.ReplayEffects(true)
+	s.ClipPlane = [4]float32{}
 	for _, e := range v.waterPresentation.effects {
 		e.Draw(s)
 	}
@@ -1325,9 +1335,7 @@ func (a *App) drawWorldContents(eye render.V3, underwater bool) {
 	a.drawMonsters()
 	a.drawTransforms()
 	a.drawNPCQuestEffects()
-	if !v.effectsLast {
-		a.drawWorldEffects()
-	}
+	a.drawWorldEffects()
 }
 
 // drawWorldEffects is the effect pass of the frame begun by drawWorldContents.

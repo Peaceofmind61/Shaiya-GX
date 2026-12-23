@@ -68,6 +68,7 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 		w.Sky.Draw(s, eye)
 	}
 	w.DrawOpaque(s)
+	s.HoldEffects() // until the grass is down
 	if actor != nil {
 		actor.Draw(a.skinner, s)
 		if !sunlit {
@@ -83,6 +84,7 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	}
 	w.DrawWater(s)
 	w.DrawTranslucentVANI(s)
+	s.ReplayEffects(true)
 	w.DrawMenuMapEffects(s)
 	a.endSelectAtmosphere(w, eye, target, width, height, settings)
 	s.End()

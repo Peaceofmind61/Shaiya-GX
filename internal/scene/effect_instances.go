@@ -1,6 +1,10 @@
 package scene
 
-import "github.com/Spelunkern/Shaiya-GX/internal/render"
+import (
+	"slices"
+
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
+)
 
 // DrawEffectInstances draws one simulated effect at several places. The effect
 // must be attached at the origin (SetAttachedTransform), so its particles are
@@ -8,6 +12,10 @@ import "github.com/Spelunkern/Shaiya-GX/internal/render"
 // emitter serve every instance. With a world, flat quads follow its terrain.
 func DrawEffectInstances(s *render.Scene3D, x *Effect, at []render.V3, ground *World) {
 	if len(at) == 0 {
+		return
+	}
+	held := slices.Clone(at)
+	if s.HoldEffect(func() { DrawEffectInstances(s, x, held, ground) }) {
 		return
 	}
 	x.prepareDraw(s.View, nil, nil)

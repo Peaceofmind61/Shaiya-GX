@@ -165,9 +165,17 @@ func (c *Character) drawWeaponEnchant(s *render.Scene3D, a *attachment, matrix r
 	if a.enchant == nil || s.Shadow || s.HideWeaponEffects {
 		return
 	}
-	c.prepareWeaponEnchant(s.View, a.enchant, matrix, s.ActiveOcclusion())
-	addEnchantLight(s, a.enchant)
-	c.submitWeaponEnchant(s, a.enchant)
+	enchant := a.enchant
+	draw := func() {
+		c.prepareWeaponEnchant(s.View, enchant, matrix, s.ActiveOcclusion())
+		c.submitWeaponEnchant(s, enchant)
+	}
+	// The light belongs to the pass once, however often the effect is replayed.
+	c.prepareWeaponEnchant(s.View, enchant, matrix, s.ActiveOcclusion())
+	addEnchantLight(s, enchant)
+	if !s.HoldEffect(draw) {
+		c.submitWeaponEnchant(s, enchant)
+	}
 }
 
 func (c *Character) prepareWeaponEnchant(view render.M4, enchant *weaponEnchant, matrix render.M4, occlusion *render.TerrainOcclusion) {

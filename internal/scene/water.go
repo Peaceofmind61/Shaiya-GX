@@ -14,6 +14,9 @@ import (
 // Phoenix WATER_SURFACE_Y and the original water controllers share raw Y=0.
 const waterSurfaceY = float32(0)
 
+// WaterSurfaceY is the height of every map's water surface.
+const WaterSurfaceY = waterSurfaceY
+
 const SwimEntryY = waterSurfaceY - 1.6
 const SwimSurfaceY = waterSurfaceY - 1.5
 

@@ -471,6 +471,9 @@ func staticParticleSize(e *effect.Emitter, elapsed, initialSeed, targetSeed floa
 }
 
 func (x *Effect) Draw(s *render.Scene3D) {
+	if s.HoldEffect(func() { x.Draw(s) }) {
+		return
+	}
 	s.Begin()
 	x.drawInPass(s)
 	s.End()

@@ -41,6 +41,7 @@ func (a *App) drawCreation(width, height int) {
 		w.Sky.Draw(s, eye)
 	}
 	w.DrawOpaque(s)
+	s.HoldEffects() // until the grass is down
 	if actor != nil {
 		a.advanceCreationActor(actor, ap)
 		actor.Draw(a.skinner, s)
@@ -48,6 +49,7 @@ func (a *App) drawCreation(width, height int) {
 	}
 	w.DrawWater(s)
 	w.DrawTranslucentVANI(s)
+	s.ReplayEffects(true)
 	w.DrawMenuMapEffects(s)
 	s.End()
 }
