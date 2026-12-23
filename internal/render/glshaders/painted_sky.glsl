@@ -73,10 +73,10 @@ vec3 dawnSky(vec3 dir, vec3 sun, float time, vec3 zenith, vec3 horizon, vec3 glo
   vec2 around = dir.xz/max(length(dir.xz), 0.001);
   vec2 at = around*8.5 + vec2(time*0.012, up*19.0);
   float shape = skyNoise(at)*0.66 + skyNoise(at*2.7 + 9.0)*0.34;
-  float lit = skyNoise(at + vec2(0.0, 0.40))*0.66 + skyNoise((at + vec2(0.0, 0.40))*2.7 + 9.0)*0.34;
+  float sunward = skyNoise(at + vec2(0.0, 0.40))*0.66 + skyNoise((at + vec2(0.0, 0.40))*2.7 + 9.0)*0.34;
   float band = smoothstep(0.06, 0.12, up)*(1.0 - smoothstep(0.20, 0.42, up));
   float bank = smoothstep(0.54, 0.64, shape)*band;
-  float rim = clamp((shape - lit)*4.0, 0.0, 1.0);
+  float rim = clamp((shape - sunward)*4.0, 0.0, 1.0);
   vec3 body = mix(vec3(0.58, 0.52, 0.70), vec3(0.80, 0.54, 0.58), warm);
   body = mix(body, vec3(1.0, 0.86, 0.60) + glow*t8*0.25, rim);
   c = mix(c, body, bank*0.92);
