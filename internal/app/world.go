@@ -610,7 +610,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	if backEvade {
 		evadeMotion = proto.MotionBackstep
 	}
-	if evadeMotion != 0 && a.clock >= v.attackMoveUntil && !in.HasKey(platform.KeySpace) && !v.jumpActive && !v.ladder.Active && !v.evading && !blocked && !swimming && !v.jumping && speed > 0 && !a.state.Self.Dead && !a.state.Self.Mounted && v.self != nil {
+	if evadeMotion != 0 && a.clock >= v.attackMoveUntil && !in.HasKey(platform.KeySpace) && !v.jumpActive && !v.ladder.Active && !v.evading && !evasionPlaying(v.self) && !blocked && !swimming && !v.jumping && speed > 0 && !a.state.Self.Dead && !a.state.Self.Mounted && v.self != nil {
 		action, _ := proto.LocomotionAction(evadeMotion)
 		v.evading = v.self.PlayAction(action, false)
 		if v.evading {

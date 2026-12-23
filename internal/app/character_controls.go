@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 )
 
 // Movement input is shared by keyboard travel, mouse-run and autorun.
@@ -75,6 +76,13 @@ func (v *worldView) restoreMovementHeading() {
 		v.facing = v.combatHeading
 		v.combatHeading = render.V3{}
 	}
+}
+
+// evasionPlaying reports an evasion clip still on screen. A new one waits for
+// it to end, even after movement took the character over: restarting it each
+// time chained the roll into an endless slide.
+func evasionPlaying(c *scene.Character) bool {
+	return c != nil && (c.PlayingAction(13) || c.PlayingAction(14) || c.PlayingAction(15))
 }
 
 // evadeHandsBack reports whether held movement takes the character over
