@@ -77,10 +77,10 @@ vec3 dawnClouds(vec3 c, vec3 dir, vec3 sun, float time, vec3 glow) {
  if (cover <= 0.0) return c;
  vec2 toSun = sun.xz/(sun.y + 0.16) - at;
  toSun /= max(length(toSun), 0.001);
- float lit = clamp((big - skyNoise((at + toSun*0.22)*1.3 + wind))*3.2 + 0.45, 0.0, 1.0);
+ float sunlit = clamp((big - skyNoise((at + toSun*0.22)*1.3 + wind))*3.2 + 0.45, 0.0, 1.0);
  float near = max(dot(dir, sun), 0.0);
  near *= near*near;
- vec3 cloud = mix(vec3(0.70, 0.62, 0.77), vec3(1.0, 0.87, 0.72), lit) + glow*near*0.22;
+ vec3 cloud = mix(vec3(0.70, 0.62, 0.77), vec3(1.0, 0.87, 0.72), sunlit) + glow*near*0.22;
  // Thin edges let the light through.
  cloud += vec3(0.16, 0.09, 0.02)*(1.0 - smoothstep(0.52, 0.70, shape))*(0.35 + near);
  return mix(c, cloud, cover*0.90);
