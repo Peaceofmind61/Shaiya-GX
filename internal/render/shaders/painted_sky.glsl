@@ -45,19 +45,60 @@ vec3 aurora3(vec3 dir, float time) {
  return sum*(0.85 + 0.20*gx.dayLift.w);
 }
 
+// Dawn: gold at the horizon through apricot and a clear turquoise to
+// periwinkle, with combed high cloud and low banks rimmed by the rising sun.
+vec3 dawnSky(vec3 dir, vec3 sun, float time, vec3 zenith, vec3 horizon, vec3 glow) {
+ float up = clamp(dir.y, 0.0, 1.0);
+ float facing = max(dot(normalize(dir.xz + 0.0001), normalize(sun.xz)), 0.0);
+ float warm = facing*facing;
+ vec3 c = mix(horizon, vec3(0.99, 0.66, 0.50), smoothstep(0.02, 0.16, up));
+ c = mix(c, mix(vec3(0.66, 0.74, 0.86), vec3(0.93, 0.80, 0.68), warm), smoothstep(0.10, 0.34, up));
+ c = mix(c, zenith, smoothstep(0.24, 0.85, up));
+ float toward = max(dot(dir, sun), 0.0);
+ float t2 = toward*toward, t8 = t2*t2*t2*t2, t64 = t8*t8*t8*t8*t8*t8*t8*t8;
+ c += glow*(t8*0.16 + t64*0.20)*(1.0 - up*0.6);
+ // Soft shafts fan out from the sun.
+ vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sun)), over = cross(sun, side);
+ vec2 fan = vec2(dot(dir, side), dot(dir, over));
+ vec2 spoke = fan/max(length(fan), 0.001);
+ c += glow*smoothstep(0.45, 0.85, skyNoise(spoke*4.5 + time*0.05))*t8*0.16;
+ // High cirrus, combed by the wind and lit from below.
+ vec2 high = dir.xz/(up + 0.22);
+ high = vec2(high.x*0.80 + high.y*0.60, high.y*0.80 - high.x*0.60);
+ float comb = skyNoise(high*vec2(1.7, 7.5) + vec2(time*0.012, 0.0))*0.62 + skyNoise(high*vec2(4.5, 19.0) - vec2(time*0.020, 0.0))*0.38;
+ float cirrus = smoothstep(0.55, 0.86, comb)*smoothstep(0.15, 0.40, up)*(1.0 - smoothstep(0.65, 0.95, up));
+ c = mix(c, mix(vec3(1.0, 0.72, 0.68), vec3(1.0, 0.88, 0.62), warm), cirrus*0.62);
+ // Low banks: flat bellies in lavender, tops and sunward edges in gold.
+ if (up < 0.45) {
+  vec2 around = dir.xz/max(length(dir.xz), 0.001);
+  vec2 at = around*8.5 + vec2(time*0.012, up*19.0);
+  float shape = skyNoise(at)*0.66 + skyNoise(at*2.7 + 9.0)*0.34;
+  float lit = skyNoise(at + vec2(0.0, 0.40))*0.66 + skyNoise((at + vec2(0.0, 0.40))*2.7 + 9.0)*0.34;
+  float band = smoothstep(0.06, 0.12, up)*(1.0 - smoothstep(0.20, 0.42, up));
+  float bank = smoothstep(0.54, 0.64, shape)*band;
+  float rim = clamp((shape - lit)*4.0, 0.0, 1.0);
+  vec3 body = mix(vec3(0.58, 0.52, 0.70), vec3(0.80, 0.54, 0.58), warm);
+  body = mix(body, vec3(1.0, 0.86, 0.60) + glow*t8*0.25, rim);
+  c = mix(c, body, bank*0.92);
+ }
+ return c;
+}
+
 vec3 paintedSky(vec3 ray) {
  vec3 dir = normalize(ray);
  vec3 zenith = gx.projector[0].rgb, horizon = gx.projector[1].rgb, glow = gx.projector[2].rgb;
  float stars = gx.projector[0].a, overcast = gx.projector[1].a, time = gx.projector[2].a;
  vec3 sun = gx.projector[3].xyz;
  float aurora = max(stars - 1.0, 0.0); // the stars channel carries it above one
- stars = min(stars, 1.0);
+ float dawn = clamp(-stars, 0.0, 1.0); // and morning below zero
+ stars = clamp(stars, 0.0, 1.0);
  float disc = gx.projector[3].w; // angular radius of the sun or moon
  float high = clamp(dir.y, 0.0, 1.0);
  vec3 c = mix(horizon, zenith, pow(high, 0.55));
  // Warm air gathers along the horizon on the sun's side.
+ if (dawn > 0.0) c = mix(c, dawnSky(dir, sun, time, zenith, horizon, glow), dawn);
  float toward = max(dot(dir, sun), 0.0);
- c = mix(c, glow, pow(toward, 6.0)*0.18*(1.0 - high) + pow(toward, 160.0)*0.25);
+ c = mix(c, glow, (pow(toward, 6.0)*0.18*(1.0 - high) + pow(toward, 160.0)*0.25)*(1.0 - dawn));
  if (stars > 0.0 && dir.y > 0.0) {
   // Stars alone: round points of about a pixel, most of them faint.
   float rise = smoothstep(0.0, 0.12, dir.y);
@@ -91,7 +132,7 @@ vec3 paintedSky(vec3 ray) {
  }
  float body = 1.0 - smoothstep(disc*0.85, disc, length(dir - sun));
  c = mix(c, glow*1.15 + 0.15, body);
- if (dir.y > 0.0) {
+ if (dir.y > 0.0 && (dawn < 1.0 || overcast > 0.0)) {
   vec2 at = dir.xz/(dir.y + 0.16);
   float shape = skyNoise(at*1.3 + time*0.008)*0.55 + skyNoise(at*3.1 - time*0.012)*0.3 + skyNoise(at*7.7 + time*0.02)*0.15;
   float cover = smoothstep(mix(0.52, 0.28, overcast), mix(0.82, 0.62, overcast), shape)*smoothstep(0.0, 0.18, dir.y);
@@ -100,7 +141,8 @@ vec3 paintedSky(vec3 ray) {
   vec3 cloud = mix(bright, shade, smoothstep(0.55, 0.9, shape));
   float night = min(aurora, 1.0)*(1.0 - overcast);
   cloud = mix(cloud, zenith*0.55 + skyGamma(clamp(glowing*0.30, 0.0, 1.0))*0.6, night);
-  c = mix(c, cloud, cover*mix(0.85, 0.45, night));
+  // Dawn has its own clouds; only bad weather covers them.
+  c = mix(c, cloud, cover*mix(0.85, 0.45, night)*mix(1.0, overcast, dawn));
  }
  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))*0.85), overcast*0.75);
  // The lowest sky is the fog, so the far land melts into it.

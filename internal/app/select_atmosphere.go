@@ -57,7 +57,7 @@ func (a *App) selectShadows(w *scene.World, actor *scene.Character, settings ui.
 	direction, strength := sunShadowLight, float32(.44)
 	if v.painted {
 		direction = s.LightDir
-		strength *= 1 - .55*min(v.day.current.stars, 1)
+		strength *= 1 - .55*min(max(v.day.current.stars, 0), 1)
 	}
 	s.CaptureSun(&v.shadow, direction, center, strength, func() {
 		w.DrawOpaque(s)
