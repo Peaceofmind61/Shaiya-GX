@@ -5,7 +5,7 @@ import "fmt"
 // Creature is a MON visual definition (Parsec MonRecord/MonObject).
 type Creature struct {
 	Name        string
-	Unk         uint8
+	Unk         uint8 // vehicles: rider pose, 1 seated, 2 standing
 	Animations  [9]string // walk, run, attack1/2/3, death, breath, damage, idle
 	Sounds      [4]string
 	Effects     []string

@@ -161,8 +161,9 @@ func (a *App) startMountCastEffects(id uint32, seconds float64) {
 }
 
 // Native 0x417cc0: appearance sound is selected by race, not MON Sounds.
-func mountAppearanceSound(race, model uint8) string {
-	if scene.VehicleAlternate(model) {
+// Standing-board mounts are silent.
+func mountAppearanceSound(race uint8, standing bool) string {
+	if standing {
 		return ""
 	}
 	switch race {
@@ -184,7 +185,8 @@ func (a *App) startMountAppearance(v proto.VehicleState, mounting bool) {
 		return
 	}
 	if mounting {
-		a.playSound(mountAppearanceSound(v.Race, v.Model), pos[0], pos[2])
+		standing := a.assets != nil && a.assets.MountStanding(v.Race, v.Model)
+		a.playSound(mountAppearanceSound(v.Race, standing), pos[0], pos[2])
 	}
 	a.playSound("ef_dmg_transf01.wav", pos[0], pos[2])
 	if a.assets == nil || len(a.wv.impacts) >= 32 {

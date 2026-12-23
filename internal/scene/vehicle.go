@@ -22,8 +22,12 @@ type Vehicle struct {
 	idleTime                          float32
 }
 
-// These native MON records are the standing board variants.
-func VehicleAlternate(shape uint8) bool { return shape == 6 || shape == 9 || shape == 11 }
+// riderStanding is the byte after a vehicle MON record's name: 1 seats the
+// rider, 2 plays the standing (alternate) animations. Any other value seats.
+const riderStanding = 2
+
+// Standing reports whether this mount's MON record asks for a standing rider.
+func (v *Vehicle) Standing() bool { return v != nil && v.board }
 
 func (s *Assets) BuildVehicle(race, shape uint8) (*Vehicle, error) {
 	v, err := s.BuildVehiclePose(race, shape)
@@ -36,8 +40,7 @@ func (s *Assets) BuildVehicle(race, shape uint8) (*Vehicle, error) {
 	return v, nil
 }
 
-// BuildVehiclePose loads the MON animation and seat bindings without GPU resources.
-func (s *Assets) BuildVehiclePose(race, shape uint8) (*Vehicle, error) {
+func (s *Assets) vehicleRows(race uint8) ([]model.Creature, error) {
 	if race >= 4 {
 		return nil, fmt.Errorf("invalid mount race %d", race)
 	}
@@ -52,7 +55,21 @@ func (s *Assets) BuildVehiclePose(race, shape uint8) (*Vehicle, error) {
 			return nil, err
 		}
 	}
-	rows := s.vehicles[race]
+	return s.vehicles[race], nil
+}
+
+// MountStanding is Vehicle.Standing for a mount that has not been built.
+func (s *Assets) MountStanding(race, shape uint8) bool {
+	rows, err := s.vehicleRows(race)
+	return err == nil && int(shape) < len(rows) && rows[shape].Unk == riderStanding
+}
+
+// BuildVehiclePose loads the MON animation and seat bindings without GPU resources.
+func (s *Assets) BuildVehiclePose(race, shape uint8) (*Vehicle, error) {
+	rows, err := s.vehicleRows(race)
+	if err != nil {
+		return nil, err
+	}
 	if int(shape) >= len(rows) {
 		return nil, fmt.Errorf("mount shape %d out of range", shape)
 	}
@@ -84,7 +101,7 @@ func (s *Assets) BuildVehiclePose(race, shape uint8) (*Vehicle, error) {
 	return &Vehicle{
 		CreatureActor: actor, seatBone: bones.Rider, passengerBone: bones.Passenger,
 		restSeats: [2]render.V3{{rider[12], rider[13], rider[14]}, {passenger[12], passenger[13], passenger[14]}},
-		board:     VehicleAlternate(shape),
+		board:     rows[shape].Unk == riderStanding,
 	}, nil
 }
 

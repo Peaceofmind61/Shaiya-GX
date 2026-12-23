@@ -50,6 +50,15 @@ Seats follow the animated skeleton pose, shared with rendering. Vehicle MON
 bone effects use the same preparation, particle settings and rendering path
 as monster MON bone effects.
 
+## Rider pose
+
+The byte after a vehicle MON record's name selects the rider animations: `1`
+is seated (`021_veh_br` / `020_veh_run`) and `2` is standing
+(`097_veh_br` / `022_veh_run`). Any other value is ignored and seats the rider.
+Standing mounts are also silent when mounted. GX Studio edits it as **Rider
+pose**. The original EP5 tables hold 255 in every record, so converted data
+must mark its boards with `2`.
+
 ## Two riders
 
 Right-click an allied player and select the native **go together** action.

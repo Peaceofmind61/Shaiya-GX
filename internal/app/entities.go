@@ -293,7 +293,7 @@ func (a *App) prepareRemotePlayers() {
 		cached.mountCasting = casting
 		c.Mounted = e.Mounted
 		if e.Mounted {
-			c.SetMountedClip(moving || e.Motion&proto.MotionFlag80 != 0 || cached.mount.PlayingJump(), scene.VehicleAlternate(e.MountShape))
+			c.SetMountedClip(moving || e.Motion&proto.MotionFlag80 != 0 || cached.mount.PlayingJump(), cached.mount.Standing())
 		} else {
 			c.SetClip(clip)
 		}

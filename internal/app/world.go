@@ -798,7 +798,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		case climbFrame && !a.state.Self.Dead:
 			clip = "018_ladder"
 		case a.state.Self.Mounted:
-			v.self.SetMountedClip(moving || v.jumping || v.selfMount.PlayingJump(), scene.VehicleAlternate(a.state.Self.MountShape))
+			v.self.SetMountedClip(moving || v.jumping || v.selfMount.PlayingJump(), v.selfMount.Standing())
 			clip = ""
 		case swimming && moving:
 			clip = "007_swim"
@@ -1352,7 +1352,7 @@ func (a *App) prepareSelfForDraw() {
 	if v.self != nil {
 		v.self.Mounted = a.state.Self.Mounted
 		if v.self.Mounted {
-			v.self.SetMountedClip(v.moving || v.jumping || v.selfMount.PlayingJump(), scene.VehicleAlternate(a.state.Self.MountShape))
+			v.self.SetMountedClip(v.moving || v.jumping || v.selfMount.PlayingJump(), v.selfMount.Standing())
 		}
 		visualPos := v.visualPosition()
 		if v.ladder.Active && !a.state.Self.Mounted {
