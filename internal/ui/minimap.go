@@ -68,6 +68,7 @@ type Minimap struct {
 	Caption, MapName                                                              string
 	plate                                                                         *render.Texture
 	frame, arrow, party, questStart, questEnd, questMob, top, bottom, left, right *render.Texture
+	npcArrow                                                                      *render.Texture // npcarrow.tga: points at a quest end out of range
 	relics                                                                        [3]*render.Texture
 	relicPortal                                                                   *render.Texture
 	alarm                                                                         *render.Texture
@@ -92,6 +93,7 @@ func NewMinimap(t Textures) (*Minimap, error) {
 		if tex := optional.OptionalInterface("radar_part.png"); tex != nil {
 			m.questMob = tex
 		}
+		m.npcArrow = optional.OptionalInterface("npcarrow.png")
 	}
 	// Original minimap/map initializers 0x4c5bf0/0x4c0720.
 	if tex, err := t.Interface("main_map_alarm.png"); err == nil {
@@ -251,6 +253,10 @@ func (m *Minimap) drawMarkers(s render.QuadDrawer, markers []MapMarker, view UV,
 	}
 }
 
+type rotatedDrawer interface {
+	DrawRotated(t *render.Texture, cx, cy, w, h, angle, u0, v0, u1, v1 float32, tint [4]float32)
+}
+
 // drawSmallMarkers follows the native radar loops of 0x4c7860: a mark is placed
 // by its pixel offset from the player, shown only within 55px (60px for party
 // dots) of him, and its unscaled artwork is anchored 16px up and left of the
@@ -285,7 +291,22 @@ func (m *Minimap) drawSmallMarkers(s render.QuadDrawer, markers []MapMarker, vie
 		px := (mark.U - view.U0) / (view.U1 - view.U0) * MinimapImageSize
 		py := (mark.V - view.V0) / (view.V1 - view.V0) * MinimapImageSize
 		dx, dy := px-(MinimapAnchorX-MinimapCircleEdge), py-(MinimapAnchorY-MinimapCircleEdge)
-		if float32(math.Hypot(float64(dx), float64(dy))) >= radius {
+		if mark.Kind == MapQuestStart || mark.Kind == MapQuestEnd {
+			radius = minimapPartyRadius // the quest list loop of 0x4c7860 tests 60px
+		}
+		if dist := float32(math.Hypot(float64(dx), float64(dy))); dist >= radius {
+			if mark.Kind != MapQuestEnd || dist == 0 {
+				continue
+			}
+			// 0x4c7d3e: a quest end out of range sits 45px from the player
+			// toward it, with npcarrow 57px out, turned to point at it.
+			nx, ny := dx/dist, dy/dist
+			cx, cy := x+MinimapAnchorX-MinimapCircleEdge, y+MinimapAnchorY-MinimapCircleEdge
+			if r, ok := s.(rotatedDrawer); ok && m.npcArrow != nil {
+				angle := float32(math.Atan2(float64(nx), float64(-ny))) // the artwork points up
+				r.DrawRotated(m.npcArrow, cx+nx*57-8, cy+ny*57-8, 8, 12, angle, 0, 0, 1, 1, white)
+			}
+			s.Draw(texture, cx+nx*45-16, cy+ny*45-16, size, size, 0, 0, 1, 1, white)
 			continue
 		}
 		s.Draw(texture, x+px-16, y+py-16, size, size, 0, 0, 1, 1, white)
