@@ -17,6 +17,7 @@ func (a *App) showLoginError(text string) {
 		return
 	}
 	a.login.Message = ""
+	a.factionAsk = false
 	a.accountMessage.OpenFull(text, false, a.font)
 }
 

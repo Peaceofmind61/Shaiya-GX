@@ -740,7 +740,7 @@ func (s *Session) handshake(f []byte) error {
 
 func (s *Session) sendCharacterSelect() {
 	s.sendRoster()
-	s.send(buildAccountFaction(s.reportedFaction()), "0x0109 account faction")
+	s.send(buildAccountFaction(s.faction), "0x0109 account faction")
 }
 
 func (s *Session) refreshCharacters() {
@@ -752,13 +752,9 @@ func (s *Session) refreshCharacters() {
 	s.characters = chars
 }
 
-// reportedFaction is the stored faction, or FactionNone while the account has
-// no live character: it may then pick either one again.
-func (s *Session) reportedFaction() uint8 {
-	if slices.ContainsFunc(s.characters, func(c db.Character) bool { return !c.PendingDelete }) {
-		return s.faction
-	}
-	return FactionNone
+// noLiveCharacter allows either faction to be picked again.
+func (s *Session) noLiveCharacter() bool {
+	return !slices.ContainsFunc(s.characters, func(c db.Character) bool { return !c.PendingDelete })
 }
 
 func (s *Session) sendRoster() {

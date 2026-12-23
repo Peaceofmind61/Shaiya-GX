@@ -88,8 +88,11 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 		case ui.CharOptions:
 			a.toggleCharacterOptions(in)
 		case ui.CharStart:
-			if ch := a.chars.Chars[a.chars.Selected]; ch != nil {
-				a.sendAccountAction(proto.SelectCharacter, ch.ID)
+			// 0x46c652: Play with no character answers 5062.
+			if i := a.chars.Selected; i >= 0 && a.chars.Chars[i] != nil && !a.chars.Chars[i].PendingDelete {
+				a.sendAccountAction(proto.SelectCharacter, a.chars.Chars[i].ID)
+			} else {
+				a.accountMessage.Open(a.tr(5062), false)
 			}
 		case ui.CharDelete:
 			ch := a.chars.Chars[a.chars.Selected]

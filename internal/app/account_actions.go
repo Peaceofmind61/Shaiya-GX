@@ -3,6 +3,7 @@ package app
 import (
 	"log"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
@@ -50,6 +51,14 @@ func (a *App) updateAccountMessage(in *platform.Input, w, h int) bool {
 	if result == ui.MessageNone {
 		return true
 	}
+	if a.factionAsk {
+		a.factionAsk = false
+		if result == ui.MessageOK {
+			a.returnToFactionSelect()
+		}
+		return true
+	}
+	defer a.offerFactionSelect()
 	target := a.account.confirm
 	a.account.confirm = proto.CharacterSlot{}
 	if result == ui.MessageOK && target.ID != 0 {
@@ -65,6 +74,31 @@ func (a *App) updateAccountMessage(in *platform.Input, w, h int) bool {
 		}
 	}
 	return true
+}
+
+// offerFactionSelect follows 0x46bb2f: closing a character window message with
+// no live character (none, or all waiting for deletion) asks whether to go
+// back to the country selection (message 10098).
+func (a *App) offerFactionSelect() {
+	if a.state == nil || a.state.Phase != game.PhaseCharSelect || a.creating || a.account.op != 0 || a.accountMessage.Visible {
+		return
+	}
+	for _, ch := range a.state.Slots {
+		if !ch.PendingDelete {
+			return
+		}
+	}
+	a.factionAsk = true
+	a.accountMessage.Open(a.tr(10098), true)
+}
+
+// returnToFactionSelect follows 0x46bf76: the roster is emptied and the
+// country screen opens; the server learns of it when a country is chosen.
+func (a *App) returnToFactionSelect() {
+	clear(a.state.Slots)
+	a.chars.ResetSelection()
+	a.actor = nil
+	a.state.Phase = game.PhaseFaction
 }
 
 func (a *App) confirmCharacterRemoval(ch proto.CharacterSlot) {

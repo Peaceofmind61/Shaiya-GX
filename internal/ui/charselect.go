@@ -140,7 +140,8 @@ func (c *CharSelect) controls(w, h int) {
 	for _, b := range []*Button{c.Create, c.Delete, c.Option, c.Exit, c.Start} {
 		b.OriginX, b.OriginY, b.Disabled = px, py, c.Busy
 	}
-	c.Start.Disabled = c.Busy || c.Selected < 0 || c.Chars[c.Selected].PendingDelete
+	// Start stays enabled with nothing to play: it answers with message 5062.
+	c.Start.Disabled = c.Busy
 	// 0x46b786..0x46b7a8: a character waiting for deletion cannot be deleted
 	// again; clicking it offers the restore instead.
 	c.Delete.Disabled = c.Busy || c.Selected < 0 || c.Chars[c.Selected].PendingDelete

@@ -213,6 +213,7 @@ type App struct {
 	factionUI                           *ui.FactionScreen
 	factionStage                        *scene.FactionStage
 	accountMessage                      *ui.Message
+	factionAsk                          bool // accountMessage asks 10098
 	account                             accountAction
 	rename                              characterRename
 	renameMessage                       *ui.Message
@@ -1164,7 +1165,7 @@ func (a *App) backToLogin(msg string) {
 	a.account = accountAction{}
 	a.playerFeedback = a.playerFeedback[:0]
 	if a.accountMessage != nil {
-		a.accountMessage.Visible = false
+		a.accountMessage.Visible, a.factionAsk = false, false
 	}
 	a.rename = characterRename{}
 	a.relog = relogState{}
