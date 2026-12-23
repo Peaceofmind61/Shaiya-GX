@@ -384,3 +384,9 @@ func (a *App) duelInviteText() string {
 	left := int(max(0, a.duel.inviteUntil-a.clock))
 	return fmt.Sprintf("%s\n%d %s", a.duel.inviteText, left, a.msg.Lookup(10003))
 }
+
+// duelOpponent reports the player being fought, whose name shows red.
+func (a *App) duelOpponent(id uint32) bool {
+	d := a.state.Duel
+	return d.Phase == game.DuelFighting && d.Opponent == id
+}

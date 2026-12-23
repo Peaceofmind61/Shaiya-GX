@@ -782,7 +782,7 @@ func (a *App) drawPlayerNames(w, h int) {
 			name := actor.shape.Name
 			pos, offset := a.playerNameplateAnchor(e.ID, actor.character, actor.shape.Race, a.visiblyDead(e) || seatedPlate(actor.character, e.Sitting), e.Vehicle)
 			tint := white
-			if hasSlot && slot.Race/2 != e.Shape.Race/2 {
+			if hasSlot && slot.Race/2 != e.Shape.Race/2 || a.duelOpponent(e.ID) {
 				tint = ui.RGBColor(0xff0000)
 			}
 			plate, plateMarker := playerPlate{gm: e.IsGM, kills: e.PvPKills, party: a.partyBadgeKind(e.ID)}, targetMarker(e.ID)
