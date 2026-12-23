@@ -35,6 +35,10 @@ func (v *NPCQuest) shortText(ending bool) bool { return ending || len(v.Rewards)
 
 func (v *NPCQuest) ResetDescriptionScroll() { v.textOffset = 0 }
 
+// Open starts the window at its native spot, as the original does each time
+// it creates it.
+func (v *NPCQuest) Open() { v.textOffset, v.Position = 0, WindowPosition{} }
+
 type NPCQuestAction struct {
 	Row, Offset         int
 	Close, Back, Accept bool
@@ -101,7 +105,9 @@ func NPCQuestOrigin(w, h int) (int, int) {
 	return min(32, max(0, w-NPCQuestWidth)), min(82, max(0, h-512))
 }
 func (v *NPCQuest) Origin(w, h int) (int, int) {
-	x, y := MarketOrigin(w, h)
+	// 0x4dadc0: a 0xfc x 0x1fe window, 256 right of centre and centred
+	// vertically.
+	x, y := (w-0xfc)/2+256, (h-0x1fe)/2
 	height := 391
 	if v.Detail {
 		height = 512
