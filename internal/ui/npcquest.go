@@ -102,9 +102,6 @@ func (v *NPCQuest) DrawServiceButton(s render.QuadDrawer, f *Font, x, y int, ret
 		f.DrawButtonLabel(s, label, b.X(), b.Y()+6, b.HitW, white)
 	}
 }
-func NPCQuestOrigin(w, h int) (int, int) {
-	return min(32, max(0, w-NPCQuestWidth)), min(82, max(0, h-512))
-}
 func (v *NPCQuest) Origin(w, h int) (int, int) {
 	// 0x4dadc0: a 0xfc x 0x1fe window, 256 right of centre and centred
 	// vertically.
