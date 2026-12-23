@@ -92,20 +92,6 @@ func (a *App) updateCombat(in *platform.Input, w, h int) {
 			}
 		}
 		target := a.pickMob(in, w, h)
-		if in.Clicked && target != 0 && a.personalMarketSeller(target) != nil {
-			if !a.abandonAttack() {
-				return
-			}
-			if target != a.state.Target {
-				a.state.PreviousTarget, a.state.Target = a.state.Target, target
-			}
-			a.wv.travel, a.wv.autoRun, a.wv.travelEffect = false, false, nil
-			a.wv.approachTarget, a.wv.approachSkill = 0, nil
-			a.wv.approachInteract, a.wv.approachLoot = false, false
-			a.openPlayerContext(target, contextMarket, 0, false, in.MouseX, in.MouseY, w, h)
-			in.Clicked = false
-			return
-		}
 		if in.Clicked && target == 0 {
 			a.wv.travel = false
 			a.moveToGround(in, w, h)

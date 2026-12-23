@@ -18,7 +18,7 @@ type playerContext struct {
 	heldLabel     string
 	open          bool
 	checkRange    bool
-	mode, slot    int // classic, portrait, union or left-click market menu
+	mode, slot    int // classic, portrait, union or seller market menu
 }
 type contextAction struct {
 	label  string
