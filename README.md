@@ -54,6 +54,8 @@ GX is in active, advanced development with a small group of testers and
 contributors. Testing, bug reports, documentation, and code contributions
 are welcome. [Join the development Discord](https://discord.gg/RnMrMPdBbY) ·
 [Read the contributor guide](CONTRIBUTING.md)
+Everyone using or joining the project is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 GX is developed for recreation and research. You are responsible for how you
 choose to use it.

@@ -1,5 +1,7 @@
 # Contributing to Shaiya GX
 
+Please read the [code of conduct](CODE_OF_CONDUCT.md) first.
+
 GX includes both the client and **GX Server** (`server/`, formerly Rapture). Contribute to this repository; do not open changes against a standalone Rapture repository. Public documentation, commit messages and review discussions should be in English.
 
 ## Project direction
