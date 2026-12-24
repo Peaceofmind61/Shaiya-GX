@@ -814,12 +814,12 @@ func (s *Session) createCharacter(nc db.NewCharacter) {
 	// CUser::PacketCharacter: spaces are dropped and at least two
 	// characters must remain; the family/job pair and mode must be valid.
 	nc.Name = strings.ReplaceAll(nc.Name, " ", "")
-	if len(nc.Name) < 2 || len(nc.Name) > 18 {
+	if proto.NameLength(nc.Name) < 2 || len(nc.Name) > 18 {
 		reject("name length")
 		return
 	}
 	if !proto.CharacterNameLetters(nc.Name) {
-		reject("name has characters other than letters and digits")
+		reject("name has characters other than digits and letters of one language")
 		return
 	}
 	if !(db.ClassKey{Race: nc.Race, Job: nc.Class}).Playable() {
@@ -883,10 +883,10 @@ func (s *Session) handleRename(p []byte) {
 	s.send(buildRenameResult(result), "0x010E rename character")
 }
 
-// validRename keeps the client minimum of three bytes (0x46b520) and allows
-// only letters and digits, as creation does. The column holds up to 18 bytes.
+// validRename keeps the client minimum of three characters (0x46b520) and
+// applies the creation letter rule. The column holds up to 18 bytes.
 func validRename(name string) bool {
-	return len(name) >= 3 && len(name) <= 18 && proto.CharacterNameLetters(name)
+	return proto.NameLength(name) >= 3 && len(name) <= 18 && proto.CharacterNameLetters(name)
 }
 
 func (s *Session) selectCharacter(id uint32) {

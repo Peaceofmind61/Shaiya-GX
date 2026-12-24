@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/text"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
@@ -65,7 +66,7 @@ func (c *Creation) Update(in *platform.Input, w, h int) CharAction {
 		return CharNone
 	}
 	c.Name.Edit(in)
-	c.OK.Disabled = len(c.cleanName()) < 2
+	c.OK.Disabled = utf8.RuneCountInString(c.cleanName()) < 2
 	d := &c.Draft
 	for i := range c.races {
 		if c.races[i].Update(in) {

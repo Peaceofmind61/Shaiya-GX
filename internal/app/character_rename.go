@@ -49,9 +49,9 @@ func (a *App) renameInput() {
 	a.renameMessage.Open(a.tr(10090), true)
 }
 
-// validRename mirrors 0x46b520 with the strict letter rule World enforces.
+// validRename mirrors 0x46b520 with the letter rule World enforces.
 func validRename(name string) int {
-	if len(name) < 3 || name[0] == ' ' {
+	if proto.NameLength(name) < 3 || name[0] == ' ' {
 		return 5039
 	}
 	if !proto.CharacterNameLetters(name) {

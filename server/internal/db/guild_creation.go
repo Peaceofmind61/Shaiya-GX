@@ -20,7 +20,7 @@ func CreateGuildGroup(id uint32, name, masterUserID, remark string, country uint
 			return fmt.Errorf("not enough guild creation funds")
 		}
 		var exists int
-		if err := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Guilds WHERE GuildName=? AND Del=0`, name).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Guilds WHERE gx_fold(GuildName)=gx_fold(?) AND Del=0`, name).Scan(&exists); err != nil {
 			return err
 		}
 		if exists != 0 {

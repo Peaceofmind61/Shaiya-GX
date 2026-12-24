@@ -70,7 +70,7 @@ func SocialCharacter(name string) (Character, error) {
 	c, cancel := ctx()
 	defer cancel()
 	var ch Character
-	err = p.QueryRowContext(c, `SELECT CharID,CharName,Family,Job,Grow FROM PS_GameData_Chars WHERE CharName=? COLLATE NOCASE AND Del=0`, name).Scan(&ch.ID, &ch.Name, &ch.Race, &ch.Class, &ch.Mode)
+	err = p.QueryRowContext(c, `SELECT CharID,CharName,Family,Job,Grow FROM PS_GameData_Chars WHERE gx_fold(CharName)=gx_fold(?) AND Del=0`, name).Scan(&ch.ID, &ch.Name, &ch.Race, &ch.Class, &ch.Mode)
 	return ch, err
 }
 func AddSocial(charID uint32, target Character, blocked bool) error {

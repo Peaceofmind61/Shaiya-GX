@@ -161,7 +161,7 @@ func CreateGuild(id uint32, name, masterUserID string, masterCharID uint32, mast
 	defer cancel()
 	e = withTx(c, p, func(tx *sql.Tx) error {
 		var count int
-		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Guilds WHERE GuildName=?1 AND Del=0`, name).Scan(&count); e != nil {
+		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Guilds WHERE gx_fold(GuildName)=gx_fold(?1) AND Del=0`, name).Scan(&count); e != nil {
 			return e
 		}
 		if count > 0 {

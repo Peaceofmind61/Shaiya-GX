@@ -237,7 +237,7 @@ func NameTaken(name string) (bool, error) {
 	c, cancel := ctx()
 	defer cancel()
 	var n int
-	err = pool.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE CharName = ?1
+	err = pool.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE gx_fold(CharName) = gx_fold(?1)
 		AND (Del = 0 OR (Del = 1 AND DeleteDate >= datetime('now','-2 hours')))`, name).Scan(&n)
 	return n > 0, err
 }
@@ -268,7 +268,7 @@ func CreateCharacterWithItems(account Account, nc NewCharacter, items []Item) (u
 		if count != 0 {
 			return fmt.Errorf("character slot is occupied")
 		}
-		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE CharName=?1 AND (Del=0 OR (Del=1 AND Level>10 AND datetime(DeleteDate)>datetime('now','-7 days')))`, strings.TrimSpace(nc.Name)).Scan(&count); e != nil {
+		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE gx_fold(CharName)=gx_fold(?1) AND (Del=0 OR (Del=1 AND Level>10 AND datetime(DeleteDate)>datetime('now','-7 days')))`, strings.TrimSpace(nc.Name)).Scan(&count); e != nil {
 			return e
 		}
 		if count != 0 {
@@ -406,7 +406,7 @@ func RenameCharacter(userUID, charID uint32, oldName, newName string) (bool, err
 	renamed := false
 	err = withTx(c, pool, func(tx *sql.Tx) error {
 		var count int
-		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE CharName=?1 AND Del=0`, newName).Scan(&count); e != nil {
+		if e := tx.QueryRowContext(c, `SELECT COUNT(*) FROM PS_GameData_Chars WHERE gx_fold(CharName)=gx_fold(?1) AND CharID<>?2 AND Del=0`, newName, int32(charID)).Scan(&count); e != nil {
 			return e
 		}
 		if count > 0 {
