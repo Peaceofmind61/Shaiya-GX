@@ -304,9 +304,8 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	if keepAttack {
 		v.approachTarget = selection
 	}
-	a.wv.autoRun = false
 	if !a.skillKeepsTravel(packet) {
-		a.wv.travel = false
+		a.wv.travel, a.wv.autoRun = false, false
 	}
 	if !a.faceRequestedTarget(target) {
 		return true
