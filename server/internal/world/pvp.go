@@ -284,6 +284,7 @@ func (s *Session) takeUserDamage(attackerID, damage uint32) bool {
 	if cur.CurrentHP == 0 || damage == 0 {
 		return false
 	}
+	s.standUp()
 	s.breakStealth()
 	s.cancelTravelCast()
 	damage = s.absorbHealthAssist(damage)

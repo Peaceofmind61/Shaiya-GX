@@ -303,6 +303,7 @@ func (s *Session) applyMobSkill(d pendingDamage, md *db.MobDef, mc *mobCombat, s
 			}
 		}
 		if damage[0] > 0 || damage[1] > 0 || damage[2] > 0 {
+			s.standUp()
 			s.breakCombatForm()
 			s.breakStealth()
 		}
@@ -446,6 +447,7 @@ func (s *Session) takeMobDamage(d pendingDamage, damage uint32, stats *Character
 	if cur.CurrentHP == 0 || damage == 0 {
 		return false
 	}
+	s.standUp()
 	s.breakStealth()
 	s.cancelTravelCast()
 	damage = s.absorbHealthAssist(damage)

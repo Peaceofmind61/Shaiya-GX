@@ -385,7 +385,7 @@ func (s *Session) applyDebuffTick(b *ActiveBuff, def *db.SkillDef, damage [3]int
 		return false
 	}
 	if damage[0] > 0 || damage[1] > 0 || damage[2] > 0 {
-		s.interruptLogout()
+		s.standUp()
 		s.breakCombatForm()
 		s.cancelTravelCast()
 		s.breakStealth()

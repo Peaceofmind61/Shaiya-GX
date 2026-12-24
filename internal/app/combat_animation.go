@@ -55,7 +55,11 @@ func (a *App) confirmedAnimation(p []byte) {
 			}
 		}
 		if m.Motion == proto.MotionSitDown || m.Motion == proto.MotionStandUp {
-			if actor := a.playerActor(m.ID); actor != nil && !actor.PlayingAction(8) {
+			// A skill that stood the character up is already being shown
+			// (predicted): the stand-up clip must not replace it.
+			actor := a.playerActor(m.ID)
+			acting := m.Motion == proto.MotionStandUp && actor != nil && actor.ActionActive() && !actor.PlayingAction(10)
+			if actor != nil && !acting && !actor.PlayingAction(8) {
 				action := 10
 				if m.Motion == proto.MotionStandUp {
 					action = 11

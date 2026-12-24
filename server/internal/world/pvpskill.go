@@ -290,6 +290,7 @@ func (s *Session) takeUserSkillDamage(attackerID uint32, d [3]uint32) bool {
 		return false
 	}
 	if d[0] > 0 || d[1] > 0 || d[2] > 0 {
+		s.standUp()
 		s.breakCombatForm()
 		s.cancelTravelCast()
 		s.breakStealth()

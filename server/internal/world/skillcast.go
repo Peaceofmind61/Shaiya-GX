@@ -233,6 +233,8 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.sendSkillMessage(k.SkillID, 215)
 		return
 	}
+	// Before the cast or result frames, so their animation plays over it.
+	s.standUp()
 	if kind := formOf(def); kind == proto.FormMonsterCopy || kind == proto.FormDisguise {
 		if _, ok := s.copyFormTarget(def, target, false); !ok || !s.canAddEffect(def, ch.ID) {
 			s.rejectCopyForm(op, k)

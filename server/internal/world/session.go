@@ -1203,6 +1203,19 @@ func (s *Session) requestLogout() {
 	}
 }
 
+// standUp ends the sitting posture when the character acts or takes damage.
+// The echo tells the client and everyone nearby; a pending logout and an open
+// market end with it.
+func (s *Session) standUp() {
+	s.interruptLogout()
+	if s.char == nil || s.player == nil || !s.player.IsSitting() {
+		return
+	}
+	s.player.SetSitting(false)
+	s.endMyShop()
+	s.broadcastNear(buildCharacterMotion(s.char.ID, MotionStandUp), "0x0506 stand up", true)
+}
+
 // interruptLogout uses the native stand-up echo to dismiss the client's
 // countdown, including when the same attack subsequently kills the character.
 func (s *Session) interruptLogout() {
