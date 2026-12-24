@@ -34,7 +34,8 @@ import (
 //     every user of the country. 1-3 add that percent of the maximum
 //     HP/MP/SP; 4-9 STR, REC, INT, WIS, DEX, LUC (REC/WIS/DEX with their
 //     5 pool points); 10-12 add that percent of the maximum HP/SP/MP to the
-//     sitting and standing recovery, 13-15 to the in-combat recovery; 16
+//     sitting and standing recovery, 13-15 to the recovery in and out of
+//     combat; 16
 //     critical (ability 18); 17 melee accuracy (20); 18/19 that percent of
 //     the melee/ranged defense; 20 and 23 magic evasion (31); 21/22 melee
 //     and ranged evasion (29/30). Country-wide, 24 adds to the gem chance

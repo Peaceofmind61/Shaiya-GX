@@ -113,6 +113,25 @@ func mobExperience(mobLevel, base, userLevel uint16) uint32 {
 	return uint32(min(v, math.MaxInt32))
 }
 
+// recoveryPulse is one recovery pulse per pool (HP, SP, MP). In combat only
+// the combat recovery applies. Out of combat the flat amounts add up with the
+// recovery abilities (types 10-12), and sitting adds its share on top.
+func recoveryPulse(st *CharacterStats, mode int) (hp, sp, mp uint32) {
+	r := st.Recover[mode]
+	if mode == 2 {
+		return r[0], r[1], r[2]
+	}
+	pools := [3]uint32{st.MaxHP, st.MaxSP, st.MaxMP}
+	for i := range r {
+		if mode == 0 {
+			r[i] = sittingRecovery(pools[i], st.SitRecover[i], r[i])
+		} else {
+			r[i] = satAdd(r[i], kcPercent(pools[i], st.SitRecover[i]))
+		}
+	}
+	return r[0], r[1], r[2]
+}
+
 // sittingRecovery is CUser::UpdateRecover's sitting amount: 5% of the
 // maximum, plus the sitting-recovery abilities' percent (10-12), plus the
 // flat sitting recovery, truncated (the FISTP runs in chop mode).

@@ -62,8 +62,8 @@ resets altars to their configured bases and delays their return ten minutes.
 | --- | --- |
 | 1–3 | Percent of maximum HP, MP, SP |
 | 4–9 | Flat STR, REC, INT, WIS, DEX, LUC; normal stat formulas apply |
-| 10–12 | Percent of maximum HP, SP, MP added to sitting/standing recovery |
-| 13–15 | Percent of maximum HP, SP, MP added to combat recovery |
+| 10–12 | Percent of maximum HP, SP, MP added to recovery out of combat, standing or sitting |
+| 13–15 | Percent of maximum HP, SP, MP recovered at all times, in and out of combat |
 | 16 | Critical chance in percentage points |
 | 17 | Melee accuracy in percentage points |
 | 18–19 | Percent of shared physical defense / additional ranged defense percentage |

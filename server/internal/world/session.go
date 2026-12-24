@@ -614,15 +614,7 @@ func (s *Session) recoveryTick() {
 	if st.CurrentHP == 0 {
 		return
 	}
-	var hp, mp, sp uint32
-	r := st.Recover[mode]
-	if mode == 0 {
-		hp = sittingRecovery(st.MaxHP, st.SitRecover[0], r[0])
-		sp = sittingRecovery(st.MaxSP, st.SitRecover[1], r[1])
-		mp = sittingRecovery(st.MaxMP, st.SitRecover[2], r[2])
-	} else {
-		hp, sp, mp = r[0], r[1], r[2]
-	}
+	hp, sp, mp := recoveryPulse(&st, mode)
 	hp, mp, sp = s.healDelta(hp, mp, sp)
 	if hp+mp+sp == 0 {
 		return

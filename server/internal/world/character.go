@@ -92,7 +92,7 @@ type EquipmentStats struct {
 	Range         int32 // added to the weapon's reach
 	AttackSpeed   int32 // added to the swing-speed index
 	MoveSpeed     int32
-	SitRecoverPct [3]int32 // abilities 10-12: extra sitting recovery % (HP, SP, MP)
+	SitRecoverPct [3]int32 // abilities 10-12: extra out of combat recovery % (HP, SP, MP)
 	// Flat recovery from Special 16 gems (CUser +0x1250 sitting, +0x1268
 	// standing; HP, SP, MP).
 	GemRecover [3]uint32
@@ -328,9 +328,10 @@ type CharacterStats struct {
 	MoveSpeed    int32
 	Disabled     [3]int32
 	SitRecover   [3]int32
-	// Recover is CUser::UpdateRecover's flat amounts per mode (0 sitting,
+	// Recover is the flat part of a recovery pulse per mode (0 sitting,
 	// 1 standing, 2 in combat) and pool (HP, SP, MP): InitEquipment's 28
-	// sitting and 4 standing, plus gems and the country tier.
+	// sitting and 4 standing, gems and the country tier. Combat recovery is
+	// in all three modes. SitRecover is applied by recoveryPulse.
 	Recover   [3][3]uint32
 	SPCostCut int32
 	MPCostCut int32
@@ -367,16 +368,17 @@ func StatsFor(ch *db.Character, e EquipmentStats) CharacterStats {
 	s.Absorption = e.Absorption
 	pools := [3]uint32{s.MaxHP, s.MaxSP, s.MaxMP}
 	for i := 0; i < 3; i++ {
-		kc := kcPercent(pools[i], e.KCRecoverPct[i])
-		s.Recover[0][i] = satAdd(satAdd(recoverBaseSitting, e.GemRecover[i]), kc)
-		s.Recover[1][i] = satAdd(satAdd(recoverBaseStanding, e.GemRecover[i]), kc)
-		s.Recover[2][i] = kcPercent(pools[i], e.KCCombatPct[i])
+		combat := kcPercent(pools[i], e.KCCombatPct[i])
+		rest := satAdd(kcPercent(pools[i], e.KCRecoverPct[i]), combat)
+		s.Recover[0][i] = satAdd(satAdd(recoverBaseSitting, e.GemRecover[i]), rest)
+		s.Recover[1][i] = satAdd(satAdd(recoverBaseStanding, e.GemRecover[i]), rest)
+		s.Recover[2][i] = combat
 	}
 	return s
 }
 
-// InitEquipment's base recovery: 28 per pool sitting, 4 standing, 0 in
-// combat.
+// InitEquipment's base recovery per pool: 4 out of combat, 28 instead while
+// sitting, none in combat.
 const (
 	recoverBaseSitting  = 28
 	recoverBaseStanding = 4

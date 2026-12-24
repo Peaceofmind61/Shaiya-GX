@@ -178,7 +178,7 @@ or numeric value absent from the tables has no documented GX behavior.
 | 0 | Empty slot. |
 | 1–3 | Maximum HP, MP and SP. |
 | 4–9 | STR, REC, INT, WIS, DEX and LUC. |
-| 10–12 | Sitting recovery for HP, SP and MP. |
+| 10–12 | Out of combat recovery for HP, SP and MP. |
 | 13–19 | SP cost, MP cost, reach, attack speed, movement speed, critical chance and cooldown reduction. |
 | 20–22 / 23–25 | Accuracy / attack power in melee, ranged or magic order. |
 | 26–28 / 29–31 | Defense / evasion in melee, ranged or magic order. |

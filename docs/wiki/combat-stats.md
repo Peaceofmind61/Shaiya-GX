@@ -242,3 +242,19 @@ Deadly Poison Shot uses periodic damage type 12. Its first poison pulse uses
 the configured Time Damage after two seconds. Later pulses double up to
 30,000 per pool and stop at the last full two-second interval. A fresh
 application starts the sequence again.
+
+## Recovery of HP, SP and MP
+
+The server gives a recovery pulse every five seconds. A character is in combat
+while auto-attacking, or for five seconds after attacking or being attacked.
+
+| Source | Applies |
+| --- | --- |
+| Combat recovery (Goddess Blessing types 13–15) | Always |
+| Normal recovery: 4 points and recovery gems | Out of combat |
+| Goddess Blessing types 10–12 | Out of combat |
+| Recovery abilities (types 10–12, such as Battle Cry) | Out of combat |
+| Sitting: 5% of the maximum, and 28 points in place of the 4 | Out of combat, while sitting |
+
+All that apply add up. Healing-over-time skills tick on their own, in and out
+of combat.
