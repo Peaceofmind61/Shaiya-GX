@@ -14,8 +14,10 @@ type glState struct {
 	frameWidth, frameHeight int
 	sceneGlow               *render.SceneGlow
 	msaaTarget              *render.MSAATarget
+	scaledTarget            *render.ScaledTarget
 	glowFailed              bool
 	msaaFailed              bool
+	scaledFailed            bool
 }
 
 func (a *App) openGL() error {
@@ -73,15 +75,22 @@ func (a *App) drawGL(w, h int) {
 	g.frameTarget.PresentBrightness(a.clientSettings().Brightness)
 }
 
-// beginGLScene redirects the 3D pass into the multisampled target.
+// beginGLScene redirects the 3D pass into the scaled and multisampled targets.
 // resolve ends the 3D pass before any 2D drawing; done restores frame state.
 func (a *App) beginGLScene(w, h int) (sw, sh int, resolve, done func()) {
 	restoreAlpha := render.KeepSceneAlphaOpaque()
 	sw, sh = w, h
+	scaled := a.beginSceneScale(w, h)
+	if scaled != nil {
+		sw, sh = scaledSize(w, h, a.clientSettings().Details)
+	}
 	msaa := a.beginSceneAntialias(sw, sh)
 	resolve = func() {
 		if msaa != nil {
 			msaa.Resolve()
+		}
+		if scaled != nil {
+			scaled.Resolve()
 		}
 	}
 	return sw, sh, resolve, restoreAlpha
@@ -110,6 +119,29 @@ func (a *App) beginSceneAntialias(w, h int) *render.MSAATarget {
 	}
 	g.msaaTarget.Begin()
 	return g.msaaTarget
+}
+
+// beginSceneScale redirects the 3D scene into a reduced-resolution target
+// when Details asks for one; nil keeps drawing at full resolution.
+func (a *App) beginSceneScale(w, h int) *render.ScaledTarget {
+	g := &a.gl
+	sw, sh := scaledSize(w, h, a.clientSettings().Details)
+	if g.frameTarget == nil || g.scaledFailed || sw == w && sh == h {
+		g.scaledTarget.Delete()
+		g.scaledTarget = nil
+		return nil
+	}
+	if !g.scaledTarget.Matches(sw, sh) {
+		g.scaledTarget.Delete()
+		var err error
+		if g.scaledTarget, err = render.NewScaledTarget(sw, sh); err != nil {
+			clientlog.Warnf("render scale: %v", err)
+			g.scaledFailed, g.scaledTarget = true, nil
+			return nil
+		}
+	}
+	g.scaledTarget.Begin()
+	return g.scaledTarget
 }
 
 // applyGLEffects runs the screen-space GX Effects over the resolved scene.
@@ -159,5 +191,6 @@ func (a *App) closeGL() {
 		g.sceneGlow.Delete()
 	}
 	g.msaaTarget.Delete()
+	g.scaledTarget.Delete()
 	a.scene3d.Post.Delete()
 }

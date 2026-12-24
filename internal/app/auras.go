@@ -110,7 +110,7 @@ func (a *App) queueAura(item [2]uint8, owner *scene.Character, at render.V3, hid
 		return
 	}
 	d := at.Sub(a.wv.pos)
-	if !own && (d.Dot(d) > auraRange*auraRange || a.beyondDetail(at)) || !companionVisible(frustum, at, auraCullRadius) {
+	if !own && d.Dot(d) > auraRange*auraRange || !companionVisible(frustum, at, auraCullRadius) {
 		return
 	}
 	model, ok := a.itemModel(item[0], item[1])

@@ -110,7 +110,7 @@ func (a *App) beginRemoteEffects() {
 		c := r.character
 		at := render.V3{c.World[12], c.World[13], c.World[14]}
 		c.LimitWeaponVisuals(func(visual scene.WeaponVisual) {
-			if weaponsEnabled && !a.beyondDetail(at) {
+			if weaponsEnabled {
 				b.offer(at, remoteEffectCandidate{projectile: -1, weapon: visual}, 2)
 			}
 		})
@@ -131,9 +131,6 @@ func (a *App) queueWorldEffect(source uint32, instance *scene.Effect) {
 	b := &v.remoteEffects
 	own := a.personalEffect(source)
 	instance.Grounded = own
-	if !own && a.beyondDetail(instance.Position()) {
-		return
-	}
 	if b.collecting {
 		if !own && instance.HasLiveParticles() {
 			b.offer(instance.Position(), remoteEffectCandidate{effect: instance, projectile: -1}, 8)

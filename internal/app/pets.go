@@ -79,7 +79,7 @@ func (a *App) preparePet(p *petActor, item [2]uint8, owner, heading render.V3, h
 	}
 	// Keep distant actors in cache, but skip their movement, animation and draw.
 	distanceFromSelf := owner.Sub(a.wv.pos)
-	if hidden || distanceFromSelf.Dot(distanceFromSelf) > petRange*petRange || !own && a.beyondDetail(owner) {
+	if hidden || distanceFromSelf.Dot(distanceFromSelf) > petRange*petRange {
 		p.visible = false
 		return
 	}

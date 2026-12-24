@@ -267,14 +267,13 @@ ranges glow0–2, brightness0–4, details0–2 and distance0–2. Glow uses nat
 neighbor/center weights (0/0,22/17,44/35). Brightness applies the windowed power
 curve and +10 black offset to the completed game frame, including UI, without
 changing desktop gamma. The original byte input divisor is256 (`0x541540`).
-Details uses the original slider and sets how far from your character other
-things keep their extras. The rightmost position (default) trims nothing; the
-middle keeps them within 20 units and the leftmost within 10. Beyond that,
-other players lose cloak, wings, pet, aura, weapon effects and shadow, distant
-skill effects are skipped and monsters and NPCs lose their blob shadow. Your
-own character and its gear are never affected, and bodies, armour and names
-always stay. The 3D scene is drawn at the window resolution. Moving the slider
-applies the changes immediately. Cancel restores the saved setting.
+Details uses the original slider and sets the resolution of the 3D scene:
+the rightmost position (default) draws it at the window resolution, the
+middle at 75% and the leftmost at 50%, stretched to the window. Glow runs at
+the reduced size; the interface, text and name plates stay at full
+resolution. View range, vegetation, water and shadows keep their own options.
+Moving
+the slider applies the changes immediately. Cancel restores the saved setting.
 Distance uses
 half/three-quarter/full view and fog ranges; this scaling is an implementation
 adaptation, not a claim that the entire native distance pipeline is recovered.
