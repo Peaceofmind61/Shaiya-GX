@@ -273,6 +273,9 @@ func (a *App) updateRevolver(in *platform.Input, w, h int) bool {
 	for _, key := range in.Keys {
 		switch {
 		case key == platform.KeyRevolver:
+			// R brings the bar in front of the windows covering it, as
+			// opening a window does.
+			a.raisePersonal(layerRevolver)
 			a.useRevolver()
 			return true
 		case key == platform.KeyRevolverReset:
