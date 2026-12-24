@@ -396,7 +396,7 @@ the compositor decides. Returning to Windowed restores the previous window size
 and maximized state. Both settings apply on OK, Cancel discards them, and
 explicit `-w`/`-h` arguments force a window. The choice is saved as
 `SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. VSync and
-FPS Cap (120) are stacked checkboxes in the same panel; the cap is saved as `FPS_LIMIT`
+FPS Cap (120) are stacked checkboxes in the same panel, both off by default; the cap is saved as `FPS_LIMIT`
 (0 or 120) under `[GX]`. The Graphics API selector under Screen in the Display panel
 (Vulkan or OpenGL) edits `RENDERER` under `[GX]` in CONFIG.INI; it applies on
 OK, and a chat notice says the game must be restarted for it to take effect.

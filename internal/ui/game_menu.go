@@ -128,7 +128,7 @@ type ClientSettings struct {
 
 func DefaultClientSettings() ClientSettings {
 	return ClientSettings{AntiAliasing: true, Glow: 2, Brightness: 2, Details: 2, VisualDistance: 2, ChatRows: [2]int{5, 5}, Music: 1, Effects: 1, Ambient: 1, CharacterSound: true, RiskSensor: true, MouseSensitivity: 3, UseMouse: true,
-		OwnName: true, PlayerNames: true, MonsterNames: true, Shadows: true, Water: true, SkillEffects: true, VSync: true,
+		OwnName: true, PlayerNames: true, MonsterNames: true, Shadows: true, Water: true, SkillEffects: true,
 		EnchantEffects: true, MapEffects: true, MobEffects: true, Costumes: true, OtherCostumes: true, Pets: true, OtherPets: true, Wings: true, OtherWings: true, Aura: true, OtherAuras: true, OtherShadows: true,
 		OtherSkillEffects: true, OtherEnchantEffects: true,
 		WarningMsg: true, ShakeScreen: true, WordBalloon: true}
