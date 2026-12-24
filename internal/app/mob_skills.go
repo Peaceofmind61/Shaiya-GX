@@ -34,6 +34,13 @@ func (a *App) startMobSkillEffects(r proto.SkillResult, startsCast bool) {
 		target = r.Source
 	}
 	impact, sound := mobSkillImpact(d, startsCast)
+	if flight := mobSkillFlight(d, startsCast); flight != "" {
+		// Level picks the effect sequence: two, as the impact below.
+		visual := r
+		visual.ID, visual.Level = d.VisualCode, 3
+		a.startSkillProjectile(visual, flight, impact, sound, false)
+		return
+	}
 	a.playEntitySound(target, sound)
 	if impact != "" {
 		a.startSkillImpact(r.Source, target, impact, 2)
@@ -46,6 +53,15 @@ func (a *App) startMobSkillEffects(r proto.SkillResult, startsCast bool) {
 			a.startSkillImpact(r.Source, target, file, sequence)
 		}
 	}
+}
+
+// mobSkillFlight is the 0x57b47a / 0x57a0ea projectile: the first packet of a
+// cast flies its 0x576c00 recipe and lands the impact on arrival.
+func mobSkillFlight(d sdata.Skill, startsCast bool) string {
+	if !startsCast || d.Effect == 2 || d.Effect == 4 {
+		return ""
+	}
+	return effect.ProjectileLibrary(d.VisualCode)
 }
 
 // 0x060b/0x060c play the target selector. The 0x060d recipient handler
