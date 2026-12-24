@@ -188,7 +188,7 @@ func (a *App) drawShop(w, h int) {
 	e := a.state.Entities[v.npcID]
 	if e == nil {
 		if v.npcID == 0 && a.remoteWarehouseOpen() {
-			a.drawWarehouse(w, h, nil, "")
+			a.drawWarehouse(w, h, nil)
 		}
 		return
 	}
@@ -234,7 +234,7 @@ func (a *App) drawShop(w, h int) {
 		return
 	}
 	if e.NpcType == 6 && a.bankUI != nil {
-		a.drawWarehouse(w, h, a.npcPortrait(def), def.Name)
+		a.drawWarehouse(w, h, a.npcPortrait(def))
 		return
 	}
 	if e.NpcType != 1 && e.NpcType != 6 && a.npcQuestUI != nil {

@@ -15,6 +15,7 @@ type Warehouse struct {
 	// instead of moving the inventory.
 	RemotePosition WindowPosition
 	Remote         bool
+	TitleFont      *Font // the large title face; nil draws in the text font
 	frame, bag     *render.Texture
 	tabs           [2]*render.Texture
 	close          Button
@@ -91,20 +92,22 @@ func (v *Warehouse) Update(in *platform.Input, w, h, page int) (int, bool) {
 }
 
 // Draw shows both warehouses in bank.tga (0x45ffc0), the frame that matches the
-// other windows; store adds the two lines of the personal warehouse (0x50d710).
-// The original draws that one on store240.tga.
-func (v *Warehouse) Draw(s render.QuadDrawer, f *Font, w, h, page int, portrait *render.Texture, store bool, lines [2]string) {
+// other windows. A title, only on the personal one, is drawn large on the grey
+// bar over the tabs, like the titles baked into the other frames.
+func (v *Warehouse) Draw(s render.QuadDrawer, f *Font, w, h, page int, portrait *render.Texture, title string) {
 	x, y := v.Origin(w, h)
 	s.Draw(v.frame, float32(x), float32(y), 512, 512, 0, 0, 1, 1, white)
 	if portrait != nil {
 		s.Draw(portrait, float32(x+7), float32(y+7), 64, 64, 0, 0, 1, 1, white)
 	}
-	if store {
-		for i, line := range lines {
-			if line != "" {
-				f.Draw(s, line, x+0x5a+(0x9b-f.Width(line))/2, y+0x16+i*0x18, white, 0)
-			}
+	if title != "" {
+		tf := f
+		if v.TitleFont != nil {
+			tf = v.TitleFont
 		}
+		tx, ty := x+(WarehouseWidth-tf.Width(title))/2, y+78
+		tf.DrawOutlined(s, title, tx, ty, white)
+		tf.Draw(s, title, tx+1, ty, white, 0)
 	}
 	for i := 0; i < 6; i++ {
 		sheet, dy, gx, gu := 1, 120, 16, float32(.5)

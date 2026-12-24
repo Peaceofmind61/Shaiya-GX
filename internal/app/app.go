@@ -639,6 +639,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.bankUI, err = ui.NewWarehouse(a); err != nil {
 		return nil, err
 	}
+	a.bankUI.TitleFont = a.duelUI.TitleFont
 	if a.statusUI, err = ui.NewStatus(a); err != nil {
 		return nil, err
 	}

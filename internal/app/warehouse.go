@@ -345,14 +345,10 @@ func (a *App) updateWarehouseDrag(in *platform.Input, w, h int) bool {
 	return false
 }
 
-// SysMsg lines of the personal warehouse: Warehouse Call shows "Manage
-// warehouse" in the red bar, and the keeper its name over "Warehouse Keeper".
-const (
-	remoteWarehouseTitle = 5299
-	warehouseKeeperTitle = 5165
-)
+// warehouseTitle is the GX SysMsg row drawn on the personal warehouse.
+const warehouseTitle = 12627
 
-func (a *App) drawWarehouse(w, h int, portrait *render.Texture, name string) {
+func (a *App) drawWarehouse(w, h int, portrait *render.Texture) {
 	v := &a.bank
 	if a.clock-v.seen > .5 {
 		v.placeRemote = true // reopened, also from the same keeper
@@ -361,11 +357,11 @@ func (a *App) drawWarehouse(w, h int, portrait *render.Texture, name string) {
 	a.placeWarehouse(w, h)
 	x, y := a.bankUI.Origin(w, h)
 	a.clearTooltipUnderPanel(x, y, ui.WarehouseWidth, ui.WarehouseHeight)
-	lines := [2]string{name, a.tr(warehouseKeeperTitle)}
-	if a.remoteWarehouseOpen() {
-		lines = [2]string{a.tr(remoteWarehouseTitle), ""}
+	title := ""
+	if !v.guild {
+		title = a.tr(warehouseTitle)
 	}
-	a.bankUI.Draw(a.sprites, a.font, w, h, v.page, portrait, !v.guild, lines)
+	a.bankUI.Draw(a.sprites, a.font, w, h, v.page, portrait, title)
 	for slot, it := range a.warehouseItems() {
 		cx, cy, ok := ui.WarehouseCell(v.page, slot)
 		if !ok {
