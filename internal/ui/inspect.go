@@ -27,10 +27,10 @@ func (v *Inspect) Update(in *platform.Input, w, h int) bool {
 	return v.close.Update(in) || in.CloseOnEscape()
 }
 
-func (v *Inspect) Draw(s render.QuadDrawer, f *Font, w, h int, name string) {
+// The title is painted in the art; nothing is written over it.
+func (v *Inspect) Draw(s render.QuadDrawer, w, h int) {
 	x, y := v.Origin(w, h)
 	s.Draw(v.frame, float32(x), float32(y), InspectWidth, InspectHeight, 0, 0, 1, InspectHeight/512.0, white)
-	f.Draw(s, name, x+max(24, (InspectWidth-f.Width(name))/2), y+32, white, 208)
 	v.close.OriginX, v.close.OriginY = x, y
 	v.close.Draw(s)
 }

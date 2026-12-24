@@ -108,7 +108,7 @@ func (a *App) drawInspect(w, h int) {
 	}
 	x, y := a.inspectUI.Origin(w, h)
 	a.clearTooltipUnderPanel(x, y, ui.InspectWidth, ui.InspectHeight)
-	a.inspectUI.Draw(a.sprites, a.font, w, h, v.shape.Name)
+	a.inspectUI.Draw(a.sprites, w, h)
 
 	if !v.previewBuilt {
 		a.buildInspectPreview()

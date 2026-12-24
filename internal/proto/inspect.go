@@ -3,7 +3,10 @@ package proto
 import "fmt"
 
 const InspectEquipment Opcode = 0x0307
-const InspectSlots = 13
+
+// InspectSlots covers every equipment position: the native ones, the mount and
+// the GX cosmetics.
+const InspectSlots = AuraSlot + 1
 const InspectRange = 3
 
 // InspectPacket is the native request from Game.exe 0x59b6b0.
