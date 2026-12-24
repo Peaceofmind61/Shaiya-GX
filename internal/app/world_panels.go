@@ -105,7 +105,8 @@ func (a *App) updateHUDPointer(in *platform.Input, w, h int) bool {
 	if in.Clicked && in.MouseX >= x+17 && in.MouseX < x+72 && in.MouseY >= y+26 && in.MouseY < y+79 {
 		a.selectSelf()
 	}
-	return panelPointer(in, x, y, 213, 114) || a.targetFrameShown() && panelPointer(in, tx, ty, 256, 64)
+	hudPointer := panelPointer(in, x, y, 213, 114) && (a.hud == nil || a.hud.Contains(in.MouseX, in.MouseY, w, h))
+	return hudPointer || a.targetFrameShown() && panelPointer(in, tx, ty, 256, 64)
 }
 
 func (a *App) personalPanelMask() uint8 {
@@ -362,6 +363,12 @@ func (a *App) topPersonalAt(x, y, w, h int) int {
 		}
 		if id == layerMinimap {
 			if a.minimap.Contains(x, y, w, h) {
+				return int(id)
+			}
+			continue
+		}
+		if id == layerHUD {
+			if a.hud.Contains(x, y, w, h) {
 				return int(id)
 			}
 			continue

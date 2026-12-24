@@ -770,6 +770,12 @@ Values are centred at root X 135, with native Y offsets 41, 58 and 73. Portraits
 use the original 64 by 64 mask at root `(16,26)`, preserving the recovered family,
 class and gender camera. The image is not rescaled into a substitute ellipse.
 
+The player frame takes the mouse only on its drawn art: the frame, its ring and
+the portrait. In `Game.exe` the window takes its whole 213 by 114 rectangle
+(`0x509FB6`, tested by `0x526F30`), so clicks in its empty corners and under the
+bars moved the window instead of reaching the world behind it. GX lets those
+clicks through (a GX deviation).
+
 Quest markers use stable paint order and remain individually present. They no
 longer compete for a changing 8-pixel clustering cell, which could make nearby
 markers jump or alternate between frames.

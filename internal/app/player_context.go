@@ -320,7 +320,7 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 	}
 	mode, slot := contextClassic, 0
 	checkRange := false
-	if pointInside(in, hx, hy, 213, 114) && a.state.Party.Member(a.state.SelfID) != nil {
+	if pointInside(in, hx, hy, 213, 114) && (a.hud == nil || a.hud.Contains(in.MouseX, in.MouseY, w, h)) && a.state.Party.Member(a.state.SelfID) != nil {
 		id, mode = a.state.SelfID, contextPortrait
 	}
 	if s, over := a.unionSlotAt(in, w, h); over && id == 0 {

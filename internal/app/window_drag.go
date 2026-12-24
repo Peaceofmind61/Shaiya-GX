@@ -450,7 +450,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			a.wv.uiLeft = -2
 			return true
 		}
-		if hudFront && startFrame(&a.hud.Position, x, y, 213, 114, func() bool { return true }) {
+		if hudFront && a.hud.Contains(in.MouseX, in.MouseY, w, h) && startFrame(&a.hud.Position, x, y, 213, 114, func() bool { return true }) {
 			return true
 		}
 	}

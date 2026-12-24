@@ -13,6 +13,9 @@ type HUD struct {
 	NumberFont                                                       *Font // 12px resource labels, separate from names
 	Position, TargetPosition                                         WindowPosition
 	status, bars, circle, portraitMask, target, targetBar, elemental *render.Texture
+	// Masks holds the alpha of the frame art drawn at the window origin; when
+	// set, only the art takes the mouse (see Contains).
+	Masks []AlphaMask
 }
 
 type Resource struct{ Current, Max uint32 }
@@ -150,6 +153,37 @@ func (h *HUD) DrawTarget(s *render.Sprites, f *Font, state HUDState) {
 			}
 		}
 	}
+}
+
+// AlphaMask is the alpha channel of a piece of interface art.
+type AlphaMask struct {
+	X, Y, W, H int // X, Y: where the art is drawn from the window origin
+	A          []byte
+}
+
+func (m AlphaMask) at(x, y int) bool {
+	x, y = x-m.X, y-m.Y
+	return x >= 0 && y >= 0 && x < m.W && y < m.H && m.A[y*m.W+x] > 0x20
+}
+
+// Contains reports whether the status window takes the mouse at (mx, my).
+// Game.exe's window takes its whole 213x114 rectangle (0x509fb6, tested by
+// 0x526f30), empty corners and the space under the bars included; GX takes
+// only the drawn art, so the world shows through around it.
+func (h *HUD) Contains(mx, my, w, height int) bool {
+	x, y := h.Origin(w, height)
+	if mx < x || my < y || mx >= x+213 || my >= y+114 {
+		return false
+	}
+	if len(h.Masks) == 0 {
+		return true
+	}
+	for _, m := range h.Masks {
+		if m.at(mx-x, my-y) {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *HUD) Origin(w, height int) (int, int) {

@@ -453,6 +453,16 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.hud, err = ui.NewHUD(a); err != nil {
 		return nil, err
 	}
+	// The frame, its ring and the portrait inside it (drawn at +16,+26).
+	for _, art := range []struct {
+		name string
+		x, y int
+	}{{"main_stats_bar_bg.png", 0, 0}, {"main_stats_circle.png", 0, 0}, {"main_stats_circle2.png", 16, 26}} {
+		if m, ok := a.interfaceMask(art.name); ok {
+			m.X, m.Y = art.x, art.y
+			a.hud.Masks = append(a.hud.Masks, m)
+		}
+	}
 	if a.hud.NumberFont, err = fonts.LoadWithUpload(12, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
@@ -727,6 +737,23 @@ func (a *App) Interface(name string) (*render.Texture, error) {
 		a.cache[key] = tex
 	}
 	return tex, err
+}
+
+// interfaceMask reads the alpha channel of uncompressed interface art.
+func (a *App) interfaceMask(name string) (ui.AlphaMask, bool) {
+	b, err := a.arc.ReadFile("interface/" + name)
+	if err != nil {
+		return ui.AlphaMask{}, false
+	}
+	t, err := img.DecodeResource("interface/"+name, b)
+	if err != nil || t.RGBA == nil || t.RGBA.W <= 0 || len(t.RGBA.Pix) < t.RGBA.W*t.RGBA.H*4 {
+		return ui.AlphaMask{}, false
+	}
+	m := ui.AlphaMask{W: t.RGBA.W, H: t.RGBA.H, A: make([]byte, t.RGBA.W*t.RGBA.H)}
+	for i := range m.A {
+		m.A[i] = t.RGBA.Pix[i*4+3]
+	}
+	return m, true
 }
 
 // loadInterfaceTexture uploads artwork for callers that manage its lifetime.

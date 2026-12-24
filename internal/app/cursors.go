@@ -120,7 +120,7 @@ func (a *App) pointerCursor(w, h int) (int, bool) {
 		x, y = a.hud.Origin(w, h)
 		tx, ty = a.hud.TargetOrigin(w, h)
 	}
-	if in.MouseY >= h-ui.BottomBarHeight(w, h) || pointInside(in, x, y, 213, 114) || a.targetFrameShown() && pointInside(in, tx, ty, 256, 64) {
+	if in.MouseY >= h-ui.BottomBarHeight(w, h) || pointInside(in, x, y, 213, 114) && (a.hud == nil || a.hud.Contains(in.MouseX, in.MouseY, w, h)) || a.targetFrameShown() && pointInside(in, tx, ty, 256, 64) {
 		return 0, false
 	}
 	if a.minimap != nil && !a.wv.mapView.compactHidden {
