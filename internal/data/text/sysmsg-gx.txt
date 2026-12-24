@@ -568,4 +568,3 @@
 12624		"The transfer could not be started."
 12625		"The graphics API will change after you restart the game."
 12626		"You have the tester role: /set level, money, kill; /getitem, /cmove, /cure, /turbo, /iclear, /weather, /day, /camlimit and map click travel."
-12627		"Warehouse"

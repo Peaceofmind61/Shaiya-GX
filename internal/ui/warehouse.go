@@ -15,8 +15,8 @@ type Warehouse struct {
 	// instead of moving the inventory.
 	RemotePosition WindowPosition
 	Remote         bool
-	TitleFont      *Font // the large title face; nil draws in the text font
 	frame, bag     *render.Texture
+	store          *render.Texture // store240: the personal warehouse (0x50d710)
 	tabs           [2]*render.Texture
 	close          Button
 	hover, held    int
@@ -27,6 +27,9 @@ func NewWarehouse(t Textures) (*Warehouse, error) {
 	v := &Warehouse{frame: ld.get("bank.png"), bag: ld.get("inven_bag.png"), hover: -1, held: -1}
 	v.tabs = [2]*render.Texture{ld.get("store_slot_button1.png"), ld.get("store_slot_button2.png")}
 	v.close = nativeClose(ld.get("talk1_close_button.png"), 309, 5)
+	if tex, err := t.Interface("store240.png"); err == nil {
+		v.store = tex
+	}
 	return v, ld.err
 }
 
@@ -91,23 +94,17 @@ func (v *Warehouse) Update(in *platform.Input, w, h, page int) (int, bool) {
 	return page, closed
 }
 
-// Draw shows both warehouses in bank.tga (0x45ffc0), the frame that matches the
-// other windows. A title, only on the personal one, is drawn large on the grey
-// bar over the tabs, like the titles baked into the other frames.
-func (v *Warehouse) Draw(s render.QuadDrawer, f *Font, w, h, page int, portrait *render.Texture, title string) {
+// Draw shows the guild warehouse (bank.tga, 0x45ffc0) or, with store, the
+// personal one (store240.tga, 0x50d710), whose art carries its title.
+func (v *Warehouse) Draw(s render.QuadDrawer, f *Font, w, h, page int, portrait *render.Texture, store bool) {
 	x, y := v.Origin(w, h)
-	s.Draw(v.frame, float32(x), float32(y), 512, 512, 0, 0, 1, 1, white)
+	frame := v.frame
+	if store && v.store != nil {
+		frame = v.store
+	}
+	s.Draw(frame, float32(x), float32(y), 512, 512, 0, 0, 1, 1, white)
 	if portrait != nil {
 		s.Draw(portrait, float32(x+7), float32(y+7), 64, 64, 0, 0, 1, 1, white)
-	}
-	if title != "" {
-		tf := f
-		if v.TitleFont != nil {
-			tf = v.TitleFont
-		}
-		tx, ty := x+(WarehouseWidth-tf.Width(title))/2, y+78
-		tf.DrawOutlined(s, title, tx, ty, white)
-		tf.Draw(s, title, tx+1, ty, white, 0)
 	}
 	for i := 0; i < 6; i++ {
 		sheet, dy, gx, gu := 1, 120, 16, float32(.5)

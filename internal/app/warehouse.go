@@ -345,9 +345,6 @@ func (a *App) updateWarehouseDrag(in *platform.Input, w, h int) bool {
 	return false
 }
 
-// warehouseTitle is the GX SysMsg row drawn on the personal warehouse.
-const warehouseTitle = 12627
-
 func (a *App) drawWarehouse(w, h int, portrait *render.Texture) {
 	v := &a.bank
 	if a.clock-v.seen > .5 {
@@ -357,11 +354,7 @@ func (a *App) drawWarehouse(w, h int, portrait *render.Texture) {
 	a.placeWarehouse(w, h)
 	x, y := a.bankUI.Origin(w, h)
 	a.clearTooltipUnderPanel(x, y, ui.WarehouseWidth, ui.WarehouseHeight)
-	title := ""
-	if !v.guild {
-		title = a.tr(warehouseTitle)
-	}
-	a.bankUI.Draw(a.sprites, a.font, w, h, v.page, portrait, title)
+	a.bankUI.Draw(a.sprites, a.font, w, h, v.page, portrait, !v.guild)
 	for slot, it := range a.warehouseItems() {
 		cx, cy, ok := ui.WarehouseCell(v.page, slot)
 		if !ok {
