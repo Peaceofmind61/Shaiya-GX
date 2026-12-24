@@ -223,13 +223,13 @@ func (s *Session) broadcastSpeed(sp playerSpeeds) {
 	if s.char == nil {
 		return
 	}
-	moveChanged := s.speedKnown && s.lastSpeeds.move != sp.move
+	previous := s.lastSpeeds.move
+	moveChanged := s.speedKnown && previous != sp.move
 	s.lastSpeeds, s.speedKnown = sp, true
 	// Do not bank faster movement across a tier change. A small existing credit
 	// absorbs transport jitter; future credit is earned at the new server rate.
-	if m := &s.movement; moveChanged && m.ready {
-		m.credit = min(m.credit, .2)
-		m.budgetAt = time.Now()
+	if moveChanged {
+		s.retimeMovement(previous, time.Now())
 	}
 	if p := s.player; p != nil {
 		p.mu.Lock()
@@ -239,6 +239,33 @@ func (s *Session) broadcastSpeed(sp playerSpeeds) {
 	frame := buildCharacterSpeed(s.char.ID, sp)
 	s.send(frame, "0x051C character speed")
 	s.sendToViewers(frame, "0x051C character speed")
+}
+
+// retimeMovement moves the movement budget to a new speed tier. The client
+// keeps running at the previous one until 0x051C reaches it: the time already
+// run is earned at that speed, and samples in flight may still use it.
+func (s *Session) retimeMovement(previous uint8, now time.Time) {
+	m := &s.movement
+	if !m.ready {
+		return
+	}
+	// A mount keeps its own speed, and a standstill banks nothing.
+	if s.mounted || previous == movespeed.Blocked {
+		m.credit = min(m.credit, .2)
+		m.budgetAt = now
+		return
+	}
+	old := movespeed.Units(previous)
+	from := m.budgetAt
+	if s.attackMoveUntil.After(from) {
+		from = s.attackMoveUntil
+	}
+	m.credit = min(float64(old)*.65+.2, m.credit+max(0, now.Sub(from).Seconds())*float64(old))
+	m.budgetAt = now
+	if now.Before(m.graceUntil) {
+		old = max(old, m.graceSpeed)
+	}
+	m.graceSpeed, m.graceUntil = old, now.Add(speedChangeGrace)
 }
 
 // removeEffects drops the matching applied skills with 0x050E and

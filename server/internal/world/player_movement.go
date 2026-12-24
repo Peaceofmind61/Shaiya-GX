@@ -27,8 +27,11 @@ type playerMovement struct {
 	speedCorrectionPending bool
 	// A runner learns of an attack stop after the server commits it. Samples
 	// still in flight may finish that stretch instead of being rewound.
-	stopGraceUntil   time.Time
-	stopGraceLeft    float64
+	stopGraceUntil time.Time
+	stopGraceLeft  float64
+	// The previous speed stays valid while a new one is on its way.
+	graceUntil       time.Time
+	graceSpeed       float32
 	jumping          bool
 	jumpBase         float32
 	idleSince        time.Time
@@ -173,6 +176,9 @@ const stopInFlight = "attack stop in flight"
 
 const stopGrace = 300 * time.Millisecond
 
+// speedChangeGrace covers a round trip and one send interval.
+const speedChangeGrace = 500 * time.Millisecond
+
 // trackFall reports whether the character is falling on accepted positions.
 func (s *Session) trackFall(old, next mapgeometry.Position, horizontal float64) {
 	m := &s.movement
@@ -205,6 +211,9 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 	elapsed := max(0, now.Sub(budgetAt).Seconds())
 	m.budgetAt = now
 	speed := s.movementSpeed()
+	if speed > 0 && !s.mounted && now.Before(m.graceUntil) {
+		speed = max(speed, m.graceSpeed)
+	}
 	attackPaused := now.Before(s.attackMoveUntil)
 	gap := math.Hypot(float64(x-m.pos[0]), float64(z-m.pos[2]))
 	inFlight := attackPaused && now.Before(m.stopGraceUntil) && gap > .00001 && gap <= m.stopGraceLeft
