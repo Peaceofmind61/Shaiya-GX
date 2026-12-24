@@ -16,6 +16,9 @@ configurable cells. The Z/X potion shortcuts are a separate control.
 | + and − in the editor | Change the number of visible editor cells without moving the compact frame |
 | Orientation button | Rotate from the panel’s top-left corner |
 
+As in the original, each R press on a filled cell, Alt + R or Alt + 1–4 moves
+the bar one place towards the front of the windows covering it.
+
 Drag a learned skill from K or a basic action from B to any of the three compact
 cells or to an editor cell. You can also copy a shortcut from a regular action bar. Drag between editor
 cells to swap their contents, or drag outside the Revolver panel to remove a

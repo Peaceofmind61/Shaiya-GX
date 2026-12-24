@@ -273,15 +273,20 @@ func (a *App) updateRevolver(in *platform.Input, w, h int) bool {
 	for _, key := range in.Keys {
 		switch {
 		case key == platform.KeyRevolver:
-			// R brings the bar in front of the windows covering it, as
-			// opening a window does.
-			a.raisePersonal(layerRevolver)
+			// Game.exe's window loop (0x493300..0x4935b3) moves a window
+			// that handled input one place forward; R handles it only on a
+			// filled cell (0x4e8a50).
+			if v.Slots[v.Page][v.selected] != (revolverSlot{}) {
+				a.stepPersonal(layerRevolver)
+			}
 			a.useRevolver()
 			return true
 		case key == platform.KeyRevolverReset:
+			a.stepPersonal(layerRevolver) // Alt+R and Alt+1..4 are handled input too
 			v.selected, v.cast = 0, revolverCast{}
 			return true
 		case key >= platform.KeyRevolverPage1 && key <= platform.KeyRevolverPage4:
+			a.stepPersonal(layerRevolver)
 			v.Page, v.selected = int(key-platform.KeyRevolverPage1), 0
 			v.cast = revolverCast{}
 			a.saveRevolver()

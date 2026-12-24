@@ -287,6 +287,18 @@ func (a *App) personalStack() *[stackedWindows]uint8 {
 	return &a.personalOrder
 }
 
+// stepPersonal moves a window that handled input one place towards the front,
+// past closed windows too, as Game.exe's list does.
+func (a *App) stepPersonal(window uint8) {
+	order := a.personalStack()
+	for i := range len(order) - 1 {
+		if order[i] == window {
+			order[i], order[i+1] = order[i+1], window
+			return
+		}
+	}
+}
+
 // raisePersonal moves an opened window to the front and shifts the others
 // back one place (native 0x48c040, called whenever a window opens).
 func (a *App) raisePersonal(window uint8) {
