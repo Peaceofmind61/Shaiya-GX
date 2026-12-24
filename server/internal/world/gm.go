@@ -203,11 +203,7 @@ func (s *Session) handleGMCommand(text string) bool {
 			err = s.gmBring(args[0])
 		}
 	case "/bless":
-		if len(args) != 0 {
-			s.gmReply("Usage: /bless")
-			break
-		}
-		s.gmBless()
+		s.gmBless(args)
 	case "/cure":
 		if len(args) != 0 {
 			s.gmReply("Usage: /cure")
@@ -648,33 +644,56 @@ func (s *Session) gmSet(args []string) error {
 	return nil
 }
 
-// gmCure clears all debuffs and cooldowns and restores HP, MP and SP.
-// gmBless raises the GM's country to the top kill-count tier through
-// CWorld::AddKillCount, activating the goddess blessing at once. It does
-// nothing while either country already holds a blessing.
-func (s *Session) gmBless() {
-	c := s.faction
-	if c > 1 {
-		return
-	}
-	kcMu.Lock()
-	active := !kcWorld[0].resetAt.IsZero() || !kcWorld[1].resetAt.IsZero()
-	count, top := kcWorld[c].count, kcMaxKill()
-	kcMu.Unlock()
-	if active || top == 0 {
-		return
-	}
+const blessUsage = "Usage: /bless stop | /bless light|fury percent | /bless even percent"
+
+// blessEvenCap keeps /bless even below the threshold that activates a blessing.
+const blessEvenCap = 95
+
+// gmBless drives the goddess blessing: it ends it, or sets one or both
+// countries to a percentage of the top tier's kill count.
+func (s *Session) gmBless(args []string) {
 	var log logPrinter = discardLog{}
 	if s.log != nil {
 		log = s.log
 	}
-	AddKillCount(c, max(top-min(count, top), 1), log)
+	if len(args) == 1 && strings.EqualFold(args[0], "stop") {
+		StopBlessing(time.Now(), log)
+		s.gmReply("GM: blessing stopped, both factions reset to 0.")
+		return
+	}
+	if len(args) != 2 {
+		s.gmReply(blessUsage)
+		return
+	}
+	pct, err := strconv.ParseUint(args[1], 10, 32)
+	if err != nil {
+		s.gmReply(blessUsage)
+		return
+	}
+	var countries []uint8
+	switch target := strings.ToLower(args[0]); target {
+	case "light":
+		countries, pct = []uint8{0}, min(pct, 100)
+	case "fury":
+		countries, pct = []uint8{1}, min(pct, 100)
+	case "even":
+		countries, pct = []uint8{0, 1}, min(pct, blessEvenCap)
+	default:
+		s.gmReply(blessUsage)
+		return
+	}
+	if !SetBlessingPercent(countries, uint32(pct), log) {
+		s.gmReply("GM: a blessing is active. Use /bless stop first.")
+		return
+	}
+	s.gmReply(fmt.Sprintf("GM: blessing %s set to %d%%.", strings.ToLower(args[0]), pct))
 }
 
 type discardLog struct{}
 
 func (discardLog) Printf(string, ...any) {}
 
+// gmCure clears all debuffs and cooldowns and restores HP, MP and SP.
 func (s *Session) gmCure() error {
 	if s.dead {
 		return fmt.Errorf("you are dead")

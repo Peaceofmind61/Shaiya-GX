@@ -486,6 +486,23 @@ func TickRelics(now time.Time, log logPrinter) {
 	}
 }
 
+// WakeRelics ends the respawn delay of every altar that is down; TickRelics
+// spawns them through its usual path.
+func WakeRelics(now time.Time) {
+	relics.Lock()
+	defer relics.Unlock()
+	for mapID, list := range relics.byMap {
+		s := shard(mapID)
+		s.mu.Lock()
+		for _, r := range list {
+			if !r.standing && r.pending == nil && !r.next.IsZero() {
+				r.next = now
+			}
+		}
+		s.mu.Unlock()
+	}
+}
+
 // ResetRelics is the blessing-activation reset: configured base ownership,
 // guards removed, no capture scoring/notices, then a ten-minute spawn delay.
 func ResetRelics(now time.Time, log logPrinter) {

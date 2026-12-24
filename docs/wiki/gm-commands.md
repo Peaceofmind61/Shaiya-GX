@@ -52,7 +52,9 @@ the world. The role is off by default.
 | `/mera <range>` | The same for every living monster within `<range>` units of you on this map (1 to 1000), for example `/mera 100`. |
 | `/nera` | Removes the targeted NPC from its map until the server restarts (an ordinary svmap NPC returns then). |
 | `/kill` | Kills the targeted monster or player at once, of any faction. A monster drops and rewards you as a legitimate kill; a player's death is credited to you like any player kill, even through immunity. |
-| `/bless` | Activates the goddess blessing for your faction at once: its kill count jumps to the top tier, with the normal 10-minute hold, reset of the other faction and relic reset. Does nothing while either faction already has a blessing. |
+| `/bless light percent`, `/bless fury percent` | Sets that faction's blessing progress to the percentage of the top kill count, rounded, without touching the other faction. Example: `/bless light 90`. At 100 the blessing activates as usual: 10-minute hold, reset of the other faction and of the altars. Refused while a blessing is active. |
+| `/bless even percent` | Sets both factions to the same percentage, at most 95; higher values become 95. Refused while a blessing is active. |
+| `/bless stop` | Ends an active blessing, sets both factions to 0 and lets the altars it removed respawn at once. |
 | `/cure` | Restores your HP, MP and SP, clears active debuffs, and resets skill, consumable and mount cooldowns in the server and client. |
 | `/autocure`, `/noautocure` | Repeats `/cure` every half second without messages until turned off or you select a character again. |
 | `/getitem type id [quantity]` | Defaults to one when quantity is omitted. Grants the complete quantity, respecting definition stack limits and free bag slots. `/getitem 25 1 200` grants 200 apples in one stack with the current 255 limit. |

@@ -219,6 +219,61 @@ func TickKillCount(now time.Time, log logPrinter) {
 	}
 }
 
+// SetBlessingPercent sets each country's count to a rounded percentage of the
+// top tier's. 100 activates the blessing through AddKillCount; below it the
+// other country is left alone. It changes nothing while a blessing is active.
+func SetBlessingPercent(countries []uint8, percent uint32, log logPrinter) bool {
+	kcMu.Lock()
+	if !kcWorld[0].resetAt.IsZero() || !kcWorld[1].resetAt.IsZero() {
+		kcMu.Unlock()
+		return false
+	}
+	top := kcMaxKill()
+	if top == 0 {
+		kcMu.Unlock()
+		return true
+	}
+	if percent >= 100 {
+		c := countries[0]
+		missing := top - min(kcWorld[c].count, top)
+		kcMu.Unlock()
+		AddKillCount(c, max(missing, 1), log)
+		return true
+	}
+	count := min(uint32((uint64(top)*uint64(percent)+50)/100), top-1)
+	now := time.Now()
+	for _, c := range countries {
+		setKillCountLocked(int(c), count, now)
+	}
+	light, dark := kcWorld[0].count, kcWorld[1].count
+	kcMu.Unlock()
+	for _, c := range countries {
+		kcApplyCountry(int(c))
+		kcBroadcast(int(c), true)
+	}
+	kcSave(light, dark, log)
+	return true
+}
+
+// StopBlessing ends any blessing, returns both countries to zero and lets the
+// altars it removed respawn now, as they do when its hold ends.
+func StopBlessing(now time.Time, log logPrinter) {
+	kcMu.Lock()
+	active := !kcWorld[0].resetAt.IsZero() || !kcWorld[1].resetAt.IsZero()
+	for c := range kcWorld {
+		setKillCountLocked(c, 0, now)
+	}
+	kcMu.Unlock()
+	for c := range kcWorld {
+		kcApplyCountry(c)
+		kcBroadcast(c, true)
+	}
+	kcSave(0, 0, log)
+	if active {
+		WakeRelics(now)
+	}
+}
+
 // kcSave stores both counts; without a WorldInfo row (the world calendar
 // creates it at start) it creates the row first.
 func kcSave(light, dark uint32, log logPrinter) {
