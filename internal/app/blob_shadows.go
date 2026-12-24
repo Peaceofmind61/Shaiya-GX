@@ -53,7 +53,7 @@ func (a *App) prepareOtherShadows(frustum render.Frustum, playersOnly bool) []sh
 			return
 		}
 		p := render.V3{c.World[12], c.World[13], c.World[14]}
-		if !frustum.SphereVisible(p, max(1, radius)) {
+		if a.beyondDetail(p) || !frustum.SphereVisible(p, max(1, radius)) {
 			return
 		}
 		b.candidates = append(b.candidates, shadowCaster{position: p, radius: radius})

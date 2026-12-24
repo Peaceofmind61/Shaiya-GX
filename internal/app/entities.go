@@ -359,7 +359,7 @@ func (a *App) prepareRemotePlayers() {
 			a.updateMountSounds(cached.mount, stepAction, stepTime, sh.Race, e.X, e.Y, e.Z)
 			cached.mount.World = render.Basis(pos, fwd.Scale(-1), render.V3{0, 1, 0})
 			pos = mountRise(&cached.mountBlend, float32(a.frameDT), pos, cached.mount.Seat())
-			cached.mount.PrepareEffects(float32(a.frameDT), a.clientSettings().OtherSkillEffects, true, &a.vehicle.effectBudget)
+			cached.mount.PrepareEffects(float32(a.frameDT), a.clientSettings().OtherSkillEffects && !a.beyondDetail(pos), true, &a.vehicle.effectBudget)
 		}
 		c.World = scale.Mul(render.Basis(pos, fwd.Scale(-1), render.V3{0, 1, 0}))
 		a.prepareSpirit(cached, e)
@@ -424,7 +424,8 @@ func (a *App) drawRemotePlayers() {
 		cached.character.Concealed = e.Concealed
 		actor := cached.character
 		center := render.V3{actor.World[12], actor.World[13], actor.World[14]}
-		actor.SetDistantCloakHidden(!presentationInRange(eye, center, remoteCloakRange))
+		far := a.beyondDetail(center)
+		actor.SetDistantCloakHidden(far || !presentationInRange(eye, center, remoteCloakRange))
 		if e.Mounted && cached.mount != nil {
 			cached.mount.Concealed = e.Concealed
 			if cached.mount.Visible(frustum, a.scene3d.ClipPlane) {

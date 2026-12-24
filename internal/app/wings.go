@@ -58,7 +58,7 @@ func (a *App) queueWings(w *wingActor, item [2]uint8, owner *scene.Character, ap
 		return
 	}
 	at := render.V3{owner.World[12], owner.World[13], owner.World[14]}
-	if !companionVisible(frustum, at, wingCullRadius) {
+	if !own && a.beyondDetail(at) || !companionVisible(frustum, at, wingCullRadius) {
 		return
 	}
 	world, ok := scene.WingMatrix(owner, ap.Race, ap.Job, ap.Gender)
