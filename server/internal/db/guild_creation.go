@@ -53,7 +53,9 @@ func CreateGuildGroup(id uint32, name, masterUserID, remark string, country uint
 				return err
 			}
 		}
-		result, err := tx.ExecContext(c, `UPDATE PS_GameData_Chars SET Money=Money-? WHERE CharID=? AND Money=? AND Money>=? AND Del=0`, fee, master.ID, master.Money, fee)
+		// Money is stored as the signed bit pattern of its uint32, so compare
+		// and write that; the balance check is the one above.
+		result, err := tx.ExecContext(c, `UPDATE PS_GameData_Chars SET Money=? WHERE CharID=? AND Money=? AND Del=0`, int32(master.Money-fee), master.ID, int32(master.Money))
 		if err != nil {
 			return err
 		}

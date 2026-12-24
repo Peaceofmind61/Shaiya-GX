@@ -156,7 +156,15 @@ func CommitWagers(wagers ...WagerChange) error {
 			if err := writeInventoryChange(c, tx, change); err != nil {
 				return err
 			}
-			result, err := tx.ExecContext(c, "UPDATE PS_GameData_Chars SET Money=Money-?2 WHERE CharID=?1 AND Del=0 AND Money>=?2", w.CharID, int64(w.Gold))
+			// Money is stored as the signed bit pattern of its uint32.
+			var stored int64
+			if err := tx.QueryRowContext(c, "SELECT Money FROM PS_GameData_Chars WHERE CharID=? AND Del=0", w.CharID).Scan(&stored); err != nil {
+				return err
+			}
+			if uint32(stored) < w.Gold {
+				return fmt.Errorf("wager gold changed")
+			}
+			result, err := tx.ExecContext(c, "UPDATE PS_GameData_Chars SET Money=? WHERE CharID=? AND Del=0", int32(uint32(stored)-w.Gold), w.CharID)
 			if err != nil {
 				return err
 			}
