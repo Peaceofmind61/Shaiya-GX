@@ -119,7 +119,10 @@ func (a *App) confirmedAccount(p []byte) {
 		}
 		a.create.Busy = false
 		if result == 0 {
+			// The roster is built again with no slot selected (0x46cf8c sets
+			// it to -1) until a slot is clicked.
 			a.creating, a.actor = false, nil
+			a.chars.ClearSelection()
 		} else {
 			a.accountMessage.Open(a.tr(5046), false)
 		}
