@@ -106,12 +106,14 @@ func (a *App) stopForAttack() bool {
 }
 
 // confirmSkillStop is confirmAttackStop for a skill result: a self cast keeps
-// the pending click destination (the native cast never clears it).
+// the pending click destination and automatic running (the native cast never
+// clears them).
 func (a *App) confirmSkillStop(target uint32) {
-	keep := a.wv != nil && a.wv.travel && (target == 0 || target == a.state.SelfID)
+	self := a.wv != nil && (target == 0 || target == a.state.SelfID)
+	travel, autoRun := self && a.wv.travel, self && a.wv.autoRun
 	a.confirmAttackStop()
-	if keep {
-		a.wv.travel = true
+	if self {
+		a.wv.travel, a.wv.autoRun = travel, autoRun
 	}
 }
 
@@ -145,6 +147,7 @@ func (a *App) prepareSkillMovement(p []byte) bool {
 		return false
 	}
 	keepTravel := a.wv.travel && a.skillKeepsTravel(p)
+	keepAutoRun := a.wv.autoRun && a.skillKeepsTravel(p)
 	previous := a.skillActionSnapshot()
 	previousMove := a.wv.attackMoveUntil
 	if !a.stopForAttack() {
@@ -152,7 +155,9 @@ func (a *App) prepareSkillMovement(p []byte) bool {
 	}
 	// Native 0x4dee..: the cast request never touches the pending click
 	// destination, so a self cast only pauses it for the cast window.
-	a.wv.travel = keepTravel
+	// Nor does it write the automatic run flag (0x71d034 is only written by
+	// the movement keys), so a self cast pauses automatic running too.
+	a.wv.travel, a.wv.autoRun = keepTravel, keepAutoRun
 	a.skills.queuedSkill = nil
 	a.markCombatAction()
 	a.skills.actionFloor = a.skillClipFloor(k.ID, d)
