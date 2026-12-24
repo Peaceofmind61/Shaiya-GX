@@ -233,8 +233,6 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.sendSkillMessage(k.SkillID, 215)
 		return
 	}
-	// Before the cast or result frames, so their animation plays over it.
-	s.standUp()
 	if kind := formOf(def); kind == proto.FormMonsterCopy || kind == proto.FormDisguise {
 		if _, ok := s.copyFormTarget(def, target, false); !ok || !s.canAddEffect(def, ch.ID) {
 			s.rejectCopyForm(op, k)
@@ -347,6 +345,8 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.breakStealth()
 	}
 	s.breakMassAmbush()
+	// Before the cast frame, so its animation plays over the stand-up.
+	s.standUp()
 	w := packet.New(packet.SkillCastStarted)
 	w.U32(ch.ID)
 	w.U32(castTarget)
@@ -402,6 +402,9 @@ func (s *Session) processPendingCast() {
 
 func (s *Session) startCooldown(k db.CharacterSkill, def *db.SkillDef, prepared ...bool) {
 	now := time.Now()
+	// Every accepted skill passes here before its result frames; a refused
+	// one keeps the character seated.
+	s.standUp()
 	s.breakMassAmbush()
 	s.reserveBasicAttack(now, s.speeds().attack)
 	if len(prepared) == 0 || !prepared[0] {
