@@ -63,14 +63,7 @@ func (w *Window) ApplyDisplay(mode DisplayMode, screen ScreenMode) (err error) {
 	if screen == ScreenBorderless && glfw.GetPlatform() != glfw.PlatformWayland {
 		mx, my := monitor.GetPos()
 		w.SetAttrib(glfw.Decorated, glfw.False)
-		height := desktop.Height
-		if glfw.GetPlatform() == glfw.PlatformWin32 {
-			// Drivers turn a window of exactly the desktop size into
-			// exclusive fullscreen, which blanks the screen whenever focus
-			// changes. One row past the bottom edge keeps it composited.
-			height++
-		}
-		w.SetMonitor(nil, mx, my, desktop.Width, height, glfw.DontCare)
+		w.SetMonitor(nil, mx, my, desktop.Width, desktop.Height, glfw.DontCare)
 		return nil
 	}
 	target := desktop
