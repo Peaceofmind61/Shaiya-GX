@@ -125,16 +125,18 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 	for i := range b.arrows {
 		button := &b.arrows[i]
 		button.OriginX, button.OriginY = x, y
-		button.Disabled = (i == 0 && a.Offset == 0) || (i == 1 && a.Offset == last)
+		button.Disabled = last == 0
 		if button.Update(in) {
 			a.Offset += i*2 - 1
 		}
 	}
-	if in.Pressed && in.MouseX >= x+302 && in.MouseX < x+315 && in.MouseY >= y+87 && in.MouseY < y+447 {
+	height := scrollThumbHeight(skillScrollTrack, last, 0)
+	travel := max(1, skillScrollTrack-height)
+	if last > 0 && in.Pressed && in.MouseX >= x+302 && in.MouseX < x+315 && in.MouseY >= y+skillScrollTop && in.MouseY < y+skillScrollTop+skillScrollTrack {
 		b.scrolling = true
 	}
 	if b.scrolling && in.MouseDown {
-		a.Offset = int(math.Round(float64(in.MouseY-y-91) * float64(last) / 352))
+		a.Offset = int(math.Round(float64(in.MouseY-y-skillScrollTop-height/2) * float64(last) / float64(travel)))
 	}
 	if !in.MouseDown {
 		b.scrolling = false
@@ -178,15 +180,17 @@ func (b *SkillBook) Draw(s render.QuadDrawer, f *Font, w, h, category, offset, c
 	}
 	for i := range b.arrows {
 		b.arrows[i].OriginX, b.arrows[i].OriginY = x, y
-		b.arrows[i].Disabled = (i == 0 && offset == 0) || (i == 1 && offset >= max(0, count-SkillBookRows))
-		b.arrows[i].Draw(s)
+		b.arrows[i].Disabled = count <= SkillBookRows
+		drawScrollbarArrow(s, &b.arrows[i], white)
 	}
-	thumb := 87
-	if count > SkillBookRows {
-		thumb += int(float64(offset) * 352 / float64(count-SkillBookRows))
-	}
-	s.Draw(b.scroll, float32(x+302), float32(y+thumb), 13, 8, .5, 0, .5+13.0/128, 8.0/64, white)
+	drawPanelThumb(s, b.scroll, x+302, y+skillScrollTop, skillScrollTrack, count-SkillBookRows, offset)
 }
+
+// The 0x500b23 scrollbar at (302, 68), 398 tall, between its arrows.
+const (
+	skillScrollTop   = 68 + scrollbarArrowHitH
+	skillScrollTrack = 398 - 2*scrollbarArrowHitH
+)
 
 func (b *SkillBook) Origin(w, h int) (int, int) {
 	x, y := SkillBookOrigin(w, h)

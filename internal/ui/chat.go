@@ -466,8 +466,7 @@ func (c *ChatPanel) Update(in *platform.Input, h int) bool {
 				p.offset += 1 - 2*i
 			}
 		}
-		top, travel, thumb := c.scrollGeometry(i, y, height, limit, p.offset)
-		thumbHeight := chatThumbHeight
+		top, travel, thumb, thumbHeight := c.scrollGeometry(i, y, height, limit, p.offset)
 		if limit > 0 && travel > 0 && in.Pressed && in.MouseX >= chatScrollX && in.MouseX < chatScrollX+scrollbarHitW && in.MouseY >= top && in.MouseY < top+travel+thumbHeight {
 			if in.MouseY >= thumb && in.MouseY < thumb+thumbHeight {
 				p.grab, p.dragging = in.MouseY-thumb, true

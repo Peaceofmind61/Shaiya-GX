@@ -226,8 +226,8 @@ func (c *ChatPanel) drawOptions(s render.QuadDrawer, f *Font, blank *render.Text
 }
 
 const (
-	chatScrollX     = 4
-	chatThumbHeight = 13
+	chatScrollX  = 4
+	chatThumbMin = 12 // 0x470463
 )
 
 // Leave room for both auxiliary buttons inside the lower history.
@@ -238,9 +238,11 @@ func (c *ChatPanel) scrollSpan(i, h int) int {
 	return h - 8
 }
 
-func (c *ChatPanel) scrollGeometry(i, y, h, limit, offset int) (top, travel, thumb int) {
+func (c *ChatPanel) scrollGeometry(i, y, h, limit, offset int) (top, travel, thumb, height int) {
 	top = y + 4 + scrollbarArrowHitH
-	travel = max(0, c.scrollSpan(i, h)-2*scrollbarArrowHitH-chatThumbHeight)
+	track := max(0, c.scrollSpan(i, h)-2*scrollbarArrowHitH)
+	height = scrollThumbHeight(track, limit, chatThumbMin)
+	travel = track - height
 	thumb = top + travel
 	if limit > 0 {
 		thumb -= (travel*offset + limit/2) / limit
@@ -249,27 +251,20 @@ func (c *ChatPanel) scrollGeometry(i, y, h, limit, offset int) (top, travel, thu
 }
 func (c *ChatPanel) drawScroll(s render.QuadDrawer, i, y, h, limit int, alpha float32) {
 	p := &c.panes[i]
-	_, travel, thumb := c.scrollGeometry(i, y, h, limit, p.offset)
+	_, _, thumb, height := c.scrollGeometry(i, y, h, limit, p.offset)
 	tint := [4]float32{1, 1, 1, alpha}
 	for j := range p.arrows {
-		b := &p.arrows[j]
 		// At the minimum row settings the fixed native arrow hit boxes
 		// cannot both fit. Keep wheel scrolling available in that case.
-		if b.Tex != nil && c.scrollSpan(i, h) >= 2*scrollbarArrowHitH {
-			uv := b.UV[b.state]
-			if b.Disabled {
-				uv = b.UV[StateNormal]
-			}
-			s.Draw(b.Tex, float32(b.X()), float32(b.Y()), float32(b.DrawW), float32(b.DrawH), uv.U0, uv.V0, uv.U1, uv.V1, tint)
+		if c.scrollSpan(i, h) >= 2*scrollbarArrowHitH {
+			drawScrollbarArrow(s, &p.arrows[j], tint)
 		}
 	}
-	if c.scroll != nil && travel > 0 {
-		// Extend the flat body above the atlas bevel. There is one
-		// bottom edge, so it reads as a single handle, even at rest.
-		const body = chatThumbHeight - scrollbarThumbH
-		const u = 48.0 / 128
-		s.Draw(c.scroll, chatScrollX, float32(thumb), scrollbarHitW, body, u, 0, u+scrollbarHitW/128.0, 1.0/64, tint)
-		drawScrollbarThumb(s, c.scroll, chatScrollX, thumb+body, tint)
+	if c.scroll != nil && height > 0 {
+		if limit == 0 {
+			tint[3] *= scrollbarIdleAlpha
+		}
+		drawScrollbarThumb(s, c.scroll, chatScrollX, thumb, height, tint)
 	}
 }
 

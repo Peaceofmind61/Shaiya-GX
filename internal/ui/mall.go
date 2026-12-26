@@ -138,7 +138,7 @@ const (
 	mallScrollBottom = 492
 	mallButtonY      = 530
 	mallButtonStep   = 92
-	mallTrack        = mallScrollBottom - mallListTop - 20
+	mallTrack        = mallScrollBottom - mallListTop - scrollbarArrowHitH
 	mallProductWide  = mallColumn - 12
 	mallPointsY      = 484
 	MallHistoryX     = MallGiftX + mallButtonStep
@@ -219,17 +219,20 @@ func (m *Mall) Update(in *platform.Input, w, h, count int, busy bool) (MallActio
 	maxScroll := max(0, (count+columns-1)/columns-mallListRows)
 	for i := range m.arrows {
 		b := &m.arrows[i]
-		b.OriginX, b.OriginY, b.Disabled = x, y, maxScroll == 0 || i == 0 && m.Scroll == 0 || i == 1 && m.Scroll >= maxScroll
+		b.OriginX, b.OriginY, b.Disabled = x, y, maxScroll == 0
 		if b.Update(in) {
 			m.Scroll = max(0, min(maxScroll, m.Scroll+i*2-1))
 		}
 	}
-	if maxScroll > 0 && in.Pressed && in.MouseX >= x+mallScrollX && in.MouseX < x+mallScrollX+15 && in.MouseY >= y+mallListTop+20 && in.MouseY < y+mallScrollBottom {
+	trackTop := y + mallListTop + scrollbarArrowHitH
+	height := scrollThumbHeight(mallTrack, maxScroll, 0)
+	travel := max(1, mallTrack-height)
+	if maxScroll > 0 && in.Pressed && in.MouseX >= x+mallScrollX && in.MouseX < x+mallScrollX+15 && in.MouseY >= trackTop && in.MouseY < trackTop+mallTrack {
 		m.scrolling = true
 	}
 	if m.scrolling {
 		if in.MouseDown || in.Clicked {
-			m.Scroll = max(0, min(maxScroll, int(math.Round(float64(in.MouseY-y-mallListTop-20)*float64(maxScroll)/mallTrack))))
+			m.Scroll = max(0, min(maxScroll, int(math.Round(float64(in.MouseY-trackTop-height/2)*float64(maxScroll)/float64(travel)))))
 		}
 		if in.Clicked || !in.MouseDown {
 			m.scrolling = false
@@ -331,14 +334,10 @@ func (m *Mall) Draw(s render.QuadDrawer, f *Font, w, h int, products []MallProdu
 	}
 	for i := range m.arrows {
 		b := &m.arrows[i]
-		b.OriginX, b.OriginY, b.Disabled = x, y, last == 0 || i == 0 && m.Scroll == 0 || i == 1 && m.Scroll >= last
-		b.Draw(s)
+		b.OriginX, b.OriginY, b.Disabled = x, y, last == 0
+		drawScrollbarArrow(s, b, white)
 	}
-	thumb := mallListTop + 20
-	if last > 0 {
-		thumb += m.Scroll * mallTrack / last
-	}
-	s.Draw(m.scrollbar, float32(x+mallScrollX), float32(y+thumb), 13, 8, .5, 0, .5+13.0/128, 8.0/64, white)
+	drawPanelThumb(s, m.scrollbar, x+mallScrollX, y+mallListTop+scrollbarArrowHitH, mallTrack, last, m.Scroll)
 }
 
 // Gift box uses six pages of 40 slots; only a double click or right click claims.
