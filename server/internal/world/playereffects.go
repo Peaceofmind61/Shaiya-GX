@@ -249,6 +249,14 @@ func (s *Session) retimeMovement(previous uint8, now time.Time) {
 	if !m.ready {
 		return
 	}
+	if s.lastSpeeds.move == movespeed.Blocked && previous != movespeed.Blocked {
+		old := movespeed.Units(previous)
+		if s.mounted {
+			old = s.mountSpeed()
+		}
+		m.blockSpeed, m.blockGraceUntil = old, now.Add(speedChangeGrace)
+		m.blockGraceLeft = float64(old)*speedChangeGrace.Seconds() + .2
+	}
 	// A mount keeps its own speed, and a standstill banks nothing.
 	if s.mounted || previous == movespeed.Blocked {
 		m.credit = min(m.credit, .2)

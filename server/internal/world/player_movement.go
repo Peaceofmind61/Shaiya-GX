@@ -29,6 +29,10 @@ type playerMovement struct {
 	// still in flight may finish that stretch instead of being rewound.
 	stopGraceUntil time.Time
 	stopGraceLeft  float64
+	// A runner hit by a stun, root or sleep learns of it late as well.
+	blockGraceUntil time.Time
+	blockGraceLeft  float64
+	blockSpeed      float32
 	// The previous speed stays valid while a new one is on its way.
 	graceUntil       time.Time
 	graceSpeed       float32
@@ -217,6 +221,11 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 	attackPaused := now.Before(s.attackMoveUntil)
 	gap := math.Hypot(float64(x-m.pos[0]), float64(z-m.pos[2]))
 	inFlight := attackPaused && now.Before(m.stopGraceUntil) && gap > .00001 && gap <= m.stopGraceLeft
+	blockedInFlight := speed == 0 && !s.dead && now.Before(m.blockGraceUntil) && gap > .00001 && gap <= m.blockGraceLeft
+	if blockedInFlight {
+		speed, inFlight = m.blockSpeed, true
+		m.blockGraceLeft -= gap
+	}
 	if attackPaused && !inFlight {
 		speed = 0
 	}
@@ -242,7 +251,9 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 		return true, ""
 	}
 	if inFlight {
-		m.stopGraceLeft -= distance
+		if !blockedInFlight {
+			m.stopGraceLeft -= distance
+		}
 		m.credit = distance
 	}
 	speedLimited := false
@@ -310,7 +321,7 @@ func (s *Session) validatePlayerMovement(x, y, z float32, motion uint8, directio
 		return true, heightRecovery
 	}
 	s.trackFall(old, next, travel)
-	if attackPaused {
+	if attackPaused || blockedInFlight {
 		motion = 0
 		if m.jumping {
 			motion = 4 | proto.MotionFlag80
