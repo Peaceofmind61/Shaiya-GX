@@ -20,6 +20,8 @@ import (
 //   - CWorldThread::Update: an instance with nobody in it gets an expiry of
 //     ExpireTime minutes + 30 s the first time it is empty (not reset when
 //     users come back) and is destroyed once empty past it.
+//   - An empty party instance whose party (or raid) has been disbanded is
+//     destroyed at once: nobody can enter it again.
 
 const (
 	portalClosed     = 9
@@ -145,6 +147,23 @@ var (
 	instanceExpiry   = map[uint16]time.Time{}
 )
 
+// livePartyIDs lists the parties and raids that still have members online.
+func livePartyIDs() map[uint32]bool {
+	partyMu.Lock()
+	defer partyMu.Unlock()
+	realm.registryMu.RLock()
+	defer realm.registryMu.RUnlock()
+	ids := map[uint32]bool{}
+	for _, players := range realm.registry {
+		for _, p := range players {
+			if pt := partyOf(p); pt != nil {
+				ids[pt.id] = true
+			}
+		}
+	}
+	return ids
+}
+
 // TickInstances is CWorldThread::Update's instance expiry. The GRB owns
 // its instances until the battle closes, even when the entire guild leaves.
 func TickInstances(now time.Time, log logPrinter) {
@@ -154,6 +173,9 @@ func TickInstances(now time.Time, log logPrinter) {
 		zones[z] = m
 	}
 	realm.instanceMu.Unlock()
+	// Read after the zone list, so the party of every listed zone already
+	// existed. Taken before instanceExpiryMu to keep partyMu outside it.
+	parties := livePartyIDs()
 	instanceExpiryMu.Lock()
 	defer instanceExpiryMu.Unlock()
 	for z := range instanceExpiry {
@@ -165,12 +187,13 @@ func TickInstances(now time.Time, log logPrinter) {
 		if mapConfig.Zones[m].CreateType == grbCreateType || len(PlayersOnMap(zone)) > 0 {
 			continue
 		}
+		disbanded := mapConfig.Zones[m].CreateType == partyCreateType && !parties[instanceOwnerOf(zone)]
 		at, set := instanceExpiry[zone]
-		if !set {
+		if !set && !disbanded {
 			instanceExpiry[zone] = now.Add(mapConfig.Zones[m].Expire)
 			continue
 		}
-		if !now.Before(at) {
+		if disbanded || !now.Before(at) {
 			delete(instanceExpiry, zone)
 			destroyInstance(zone)
 			log.Printf("GX Server World instance zone=%d map=%d expired", zone, m)
