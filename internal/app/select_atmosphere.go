@@ -27,7 +27,6 @@ func (a *App) beginSelectSky(w *scene.World, settings ui.ClientSettings) {
 	v, s := &a.selection, a.scene3d
 	v.painted = settings.BetterSkies && w.Sky != nil
 	s.NightGlow, s.Lights = 0, s.Lights[:0]
-	s.RealisticWater = settings.RealisticWater
 	if !v.painted {
 		return
 	}

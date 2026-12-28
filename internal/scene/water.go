@@ -90,13 +90,11 @@ func UnderwaterFogColor(t [4]float32) render.V3 {
 }
 
 type waterSurface struct {
-	depth      *render.Texture // Realistic Water: r is metres/8 per terrain sample, gba the water colour
 	mesh       *render.Mesh
 	frames     []*render.Texture
 	definition *world.WTR
 	tint       [4]float32
 	normals    [2]*render.Texture
-	smooth     [2]*render.Texture // the normals with mip levels, for Realistic Water
 	wetCells   []cellKey
 	wetRows    []waterRow
 	coverage   [2]waterCoverageCache
@@ -170,12 +168,6 @@ func loadWater(a *Assets, w *World) *waterSurface {
 		sharp.Levels = sharp.Levels[:1]
 		water.normals[i] = a.uploadTexture(img.Texture{DDS: &sharp}, false)
 		water.normals[i].SetWrap(true)
-		// Without smaller levels distant ripples alias into a grid.
-		if smooth := a.uploadTexture(normal, true); smooth != nil {
-			smooth.SetWrap(true)
-			smooth.BlendMipLevels()
-			water.smooth[i] = smooth
-		}
 	}
 	for _, name := range d.Textures {
 		name = "Entity/Water/" + DDSName(path.Base(strings.ReplaceAll(name, `\`, "/")))
@@ -193,9 +185,6 @@ func loadWater(a *Assets, w *World) *waterSurface {
 			clientlog.Warnf("water frame %s: %v", name, err)
 		}
 		water.frames = append(water.frames, t)
-		if water.depth == nil && err == nil {
-			water.depth = waterDepthTexture(a, w, averageColor(b, water.tint))
-		}
 	}
 	return water
 }
@@ -250,13 +239,7 @@ func (w *World) DrawVisibleWater(s *render.Scene3D) {
 			s.WaterNormals = water.normals
 			// All four authored scroll rates wrap together after 200/3 units.
 			s.WaterTime = float32(math.Mod(w.elapsed*1.5, 200.0/3))
-			if s.RealisticWater && water.smooth[0] != nil && water.smooth[1] != nil {
-				s.WaterNormals = water.smooth
-				s.WaterDepth, s.WaterSpan = water.depth, float32(w.WLD.MapSize)
-				s.WaterTime = float32(w.elapsed)
-			}
 			s.DrawWater(water.mesh, frame, water.definition.TileSize, water.tint)
-			s.WaterDepth = nil
 			s.WaterNormals = [2]*render.Texture{}
 			return
 		}
@@ -420,14 +403,6 @@ func (w *World) HasWaterNormals() bool {
 
 func (w *waterSurface) Delete() {
 	w.mesh.Delete()
-	if w.depth != nil {
-		w.depth.Delete()
-	}
-	for _, t := range w.smooth {
-		if t != nil {
-			t.Delete()
-		}
-	}
 	for _, t := range w.normals {
 		if t != nil {
 			t.Delete()
@@ -438,40 +413,4 @@ func (w *waterSurface) Delete() {
 			t.Delete()
 		}
 	}
-}
-
-// averageColor is the colour the map's own water reads as from afar, tinted as
-// the classic surface is.
-func averageColor(data []byte, tint [4]float32) [3]uint8 {
-	var sum [3]float64
-	n := 0
-	if t, err := img.Decode(data); err == nil && t.RGBA != nil {
-		for i := 0; i+3 < len(t.RGBA.Pix); i += 4 {
-			for c := range sum {
-				sum[c] += float64(t.RGBA.Pix[i+c])
-			}
-			n++
-		}
-	}
-	var out [3]uint8
-	for c := range out {
-		v := float64(255)
-		if n > 0 {
-			v = sum[c] / float64(n)
-		}
-		out[c] = uint8(min(max(v*float64(tint[c]), 0), 255))
-	}
-	return out
-}
-
-func waterDepthTexture(a *Assets, w *World, color [3]uint8) *render.Texture {
-	if w.side < 2 || len(w.heights) < w.side*w.side {
-		return nil
-	}
-	pix := make([]byte, 4*w.side*w.side)
-	for i, h := range w.heights[:w.side*w.side] {
-		d := uint8(min(max((waterSurfaceY-h)/8, 0), 1) * 255)
-		copy(pix[4*i:], []byte{d, color[0], color[1], color[2]})
-	}
-	return a.uploadTexture(img.Texture{RGBA: &img.RGBA{W: w.side, H: w.side, Pix: pix}}, false)
 }

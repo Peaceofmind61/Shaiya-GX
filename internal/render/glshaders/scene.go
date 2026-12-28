@@ -24,11 +24,6 @@ var paintedSky string
 // uniform block; here they are loose uniforms.
 var skyUniforms = strings.NewReplacer("gx.projector", "skyPalette", "gx.dayLift", "dayLift")
 
-//go:embed realistic_water.glsl
-var realisticWater string
-
-var waterUniforms = strings.NewReplacer("gx.projector", "waterLight", "gx.rain", "rainWater")
-
 //go:embed rich_terrain.glsl
 var richTerrain string
 
@@ -45,7 +40,6 @@ var sceneIncludes = strings.NewReplacer(
 	`#include "scene_uniforms.glsl"`, sceneUniforms,
 	`#include "terrain_layer_blocks.glsl"`, TerrainLayerBlocks,
 	`#include "painted_sky.glsl"`, skyUniforms.Replace(paintedSky),
-	`#include "realistic_water.glsl"`, waterUniforms.Replace(realisticWater),
 )
 
 var (

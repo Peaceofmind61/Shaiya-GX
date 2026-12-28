@@ -4,15 +4,15 @@ import "github.com/Spelunkern/Shaiya-GX/internal/game"
 
 // DiagnosticState contains presentation context without player or account data.
 type DiagnosticState struct {
-	Screen                                                          string
-	Phase                                                           string
-	Map                                                             uint16
-	Loading                                                         bool
-	Shadows, DynamicShadows, Water, RealisticWater, WaterRefraction bool
-	SkillEffects, MapEffects, BetterSkies, BetterWeather            bool
-	BetterIllumination, VolumetricFog, RichTerrain                  bool
-	AmbientOcclusion, AntiAliasing, VSync                           bool
-	Details, VisualDistance                                         int
+	Screen                                               string
+	Phase                                                string
+	Map                                                  uint16
+	Loading                                              bool
+	Shadows, DynamicShadows, Water                       bool
+	SkillEffects, MapEffects, BetterSkies, BetterWeather bool
+	BetterIllumination, VolumetricFog, RichTerrain       bool
+	AmbientOcclusion, AntiAliasing, VSync                bool
+	Details, VisualDistance                              int
 }
 
 // Diagnostics reports stable state suitable for logging when it changes.
@@ -33,7 +33,6 @@ func (a *App) Diagnostics() DiagnosticState {
 	d.Loading = a.loading.active
 	s := a.clientSettings()
 	d.Shadows, d.DynamicShadows, d.Water = s.Shadows, s.DynamicShadows, s.Water
-	d.RealisticWater, d.WaterRefraction = s.RealisticWater, s.WaterRefraction
 	d.SkillEffects, d.MapEffects = s.SkillEffects, s.MapEffects
 	d.BetterSkies, d.BetterWeather = s.BetterSkies, s.BetterWeather
 	d.BetterIllumination = s.BetterIllumination

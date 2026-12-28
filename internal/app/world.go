@@ -1032,11 +1032,6 @@ func (a *App) drawWorldView(w, h int) {
 		v.shadow.Delete()
 		v.shadow, v.shadowAttempted = nil, false
 	}
-	// Rain on the water: Better Weather's rain strikes it with rings and chop.
-	s.Rain = [4]float32{}
-	if settings.BetterWeather && v.weather.settledKind == proto.WeatherRain && !underwater {
-		s.Rain = [4]float32{v.weather.blend, v.weather.seconds, 0, 0}
-	}
 	if !settings.OtherShadows {
 		v.blobs.mesh.Delete()
 		v.blobs = blobShadows{}
@@ -1158,17 +1153,7 @@ func (a *App) drawWorldView(w, h int) {
 		emerged = v.world.DrawSubmergedVANI(s)
 	}
 	if s.WaterReflection != nil && !s.WaterBelow && v.world.HasWaterNormals() {
-		// Refraction has a shorter displacement than reflection and can use
-		// the same conservative region, including its filtering border.
-		if settings.RealisticWater {
-			reflectionRegion = reflectionRegion.Expand(.008, .008)
-		}
-		if settings.RealisticWater && !settings.WaterRefraction {
-			// No copy of the scene: the shader lets the bed show through the blend.
-			s.ReleaseWaterBackground()
-		} else {
-			s.CaptureWaterBackgroundRegion(reflectionRegion)
-		}
+		s.CaptureWaterBackgroundRegion(reflectionRegion)
 	}
 	// With the surface seen from above, what is under it goes first, so the
 	// water covers it; the rest follows the grass.
@@ -1180,7 +1165,6 @@ func (a *App) drawWorldView(w, h int) {
 	}
 	// Water Surface Effect controls reflection/refraction, not water visibility.
 	if surfaceVisible {
-		s.RealisticWater = settings.RealisticWater
 		// Water takes ripples from the shader's curtains but no snow or wetness.
 		s.BeginActor()
 		v.world.DrawVisibleWater(s)

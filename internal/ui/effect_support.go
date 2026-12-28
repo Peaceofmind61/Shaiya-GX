@@ -4,15 +4,13 @@ package ui
 // renderer fills it in as each effect is ported; the others stay off and
 // greyed out in the Effects page.
 type EffectSupport struct {
-	DynamicShadows, RealisticWater, WaterRefraction, AmbientOcclusion, RichTerrain bool
-	BetterWeather, BetterSkies, BetterIllumination, VolumetricFog                  bool
+	DynamicShadows, AmbientOcclusion, RichTerrain                 bool
+	BetterWeather, BetterSkies, BetterIllumination, VolumetricFog bool
 }
 
 // Limit returns s with every effect this renderer lacks switched off.
 func (e EffectSupport) Limit(s ClientSettings) ClientSettings {
 	s.DynamicShadows = s.DynamicShadows && e.DynamicShadows
-	s.RealisticWater = s.RealisticWater && e.RealisticWater
-	s.WaterRefraction = s.WaterRefraction && e.WaterRefraction
 	s.AmbientOcclusion = s.AmbientOcclusion && e.AmbientOcclusion
 	s.RichTerrain = s.RichTerrain && e.RichTerrain
 	s.BetterWeather = s.BetterWeather && e.BetterWeather
@@ -32,8 +30,6 @@ func (m *GameMenu) unavailable(v *bool) bool {
 	switch v {
 	case &s.DynamicShadows:
 		return !e.DynamicShadows
-	case &s.RealisticWater:
-		return !e.RealisticWater
 	case &s.AmbientOcclusion:
 		return !e.AmbientOcclusion
 	case &s.RichTerrain:

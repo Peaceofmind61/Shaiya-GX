@@ -917,8 +917,6 @@ func (a *App) Draw(w, h int) {
 	}
 	a.scene3d.SetReverseDepth(true)
 	a.scene3d.RichTerrain = settings.RichTerrain && mapView
-	a.scene3d.WaterLighting = render.M4{}
-	a.scene3d.RealisticWater = false // set again by the views that are maps
 	a.drawFrame(w, h)
 	frame.RecordError(a.assets.RenderError())
 }

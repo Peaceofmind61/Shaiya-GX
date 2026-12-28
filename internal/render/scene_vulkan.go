@@ -43,7 +43,6 @@ type vulkanSceneStyle struct {
 	uv                         [2]float32
 	textures                   [8]*Texture
 	cullBack, noDepthWrite     bool
-	realisticWater             bool
 }
 
 func (s *Scene3D) drawVulkanModel(m *Mesh, t *Texture, world M4, alphaRef float32, blend, lit, cullBack bool) {
@@ -220,12 +219,11 @@ func (s *Scene3D) vulkanUniforms(world, mv, mvp M4, style vulkanSceneStyle, clip
 		SunParams:          [4]float32{0, s.SunStrength, s.sunBias, 0},
 		DayLight:           s.DayLight,
 		DayLift:            s.DayLift,
-		Rain:               s.Rain,
 	}
 	if s.sunCapture {
 		uniforms.SunParams = [4]float32{1, 0, 0, 0}
 	}
-	if style.realisticWater || style.mode == 1 && s.RichTerrain {
+	if style.mode == 1 && s.RichTerrain {
 		uniforms.SunParams[3] = 1
 	}
 	if style.lit {

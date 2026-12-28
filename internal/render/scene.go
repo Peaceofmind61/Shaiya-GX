@@ -35,13 +35,9 @@ type Scene3D struct {
 	View, Proj, SkyProj M4
 	LightDir            V3
 	// Realistic Water: depth of the water per terrain sample over the map span.
-	RealisticWater bool
-	Rain           [4]float32 // amount of rain striking the water and its clock; zero is dry
 
 	DayLight, DayLift [4]float32 // Better Skies; zero leaves the art as it is
 	RichTerrain       bool       // relief, variation and cleaner blends on the ground
-	WaterDepth        *Texture
-	WaterSpan         float32
 	SunMatrix         M4
 	SunStrength       float32
 	sunCapture        bool
@@ -56,7 +52,6 @@ type Scene3D struct {
 	WaterReflection   *WaterTarget
 	WaterNormals      [2]*Texture
 	WaterTime         float32
-	WaterLighting     M4 // Ambient brightness and sun or moon for the water draw.
 	WaterBelow        bool
 	waterBackground   *Texture
 	sceneGL
@@ -133,19 +128,6 @@ func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float
 
 	style := vulkanSceneStyle{mode: 6, tile: tileSize, tint: tint, blend: vulkan.MeshAlpha, noDepthWrite: true}
 	style.textures[0] = t
-	// Realistic Water needs depth, normals and time even without a reflection.
-	if s.WaterDepth != nil {
-		style.textures[1], style.uv = s.WaterDepth, [2]float32{s.WaterSpan, 0}
-		style.textures[5], style.textures[6], style.waterTime = s.WaterNormals[0], s.WaterNormals[1], s.WaterTime
-		style.realisticWater = true
-		style.projector = s.WaterLighting
-		if style.projector[2] == 0 {
-			style.projector = M4{1, 1, 1, 0, 1, .97, .87, 0, 0, .643, .766, 0}
-		} else {
-			level := min(max((style.projector[0]-.06)/.37, 0), 1)
-			style.projector[0] = level * level * (3 - 2*level)
-		}
-	}
 	if target := s.WaterReflection; target != nil && target.nativeTexture != nil {
 		style.textures[3], style.waterFlags[0] = target.nativeTexture, 1
 		w, h := s.vulkanFrame.Size()

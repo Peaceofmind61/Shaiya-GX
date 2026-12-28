@@ -69,8 +69,6 @@ func (a *App) drawGL(w, h int) {
 	}
 	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
 	a.scene3d.RichTerrain = a.clientSettings().RichTerrain && mapView
-	a.scene3d.WaterLighting = render.M4{}
-	a.scene3d.RealisticWater = false // set again by the views that are maps
 	g.frameTarget.Capture(render.V3{}, func() { a.drawFrame(w, h) })
 	g.frameTarget.PresentBrightness(a.clientSettings().Brightness)
 }
