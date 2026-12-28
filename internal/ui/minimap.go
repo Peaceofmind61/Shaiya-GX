@@ -19,6 +19,9 @@ const (
 	MinimapCircleEdge              = 12
 	minimapPartyRadius             = 60 // 0x6be974
 	minimapMarkerRadius            = 55 // 0x6c29bc
+	// Farthest a quest icon or its arrow may sit from the middle of the circle
+	// and stay whole inside the frame's opening, about 64px in radius.
+	minimapRimRadius = 57
 )
 
 // Projection follows Phoenix tools/minimap_data.py: raw X grows right, raw
@@ -257,6 +260,17 @@ type rotatedDrawer interface {
 	DrawRotated(t *render.Texture, cx, cy, w, h, angle, u0, v0, u1, v1 float32, tint [4]float32)
 }
 
+// keepInCircle pulls a point of the map circle in to minimapRimRadius of its
+// middle. The native anchor is off centre, so its ranges reach past the frame.
+func keepInCircle(x, y float32) (float32, float32) {
+	const middle = MinimapImageSize / 2
+	dx, dy := x-middle, y-middle
+	if d := float32(math.Hypot(float64(dx), float64(dy))); d > minimapRimRadius {
+		return middle + dx*minimapRimRadius/d, middle + dy*minimapRimRadius/d
+	}
+	return x, y
+}
+
 // drawSmallMarkers follows the native radar loops of 0x4c7860: a mark is placed
 // by its pixel offset from the player, shown only within 55px (60px for party
 // dots) of him, and its unscaled artwork is anchored 16px up and left of the
@@ -304,12 +318,19 @@ func (m *Minimap) drawSmallMarkers(s render.QuadDrawer, markers []MapMarker, vie
 			cx, cy := x+MinimapAnchorX-MinimapCircleEdge, y+MinimapAnchorY-MinimapCircleEdge
 			if r, ok := s.(rotatedDrawer); ok && m.npcArrow != nil {
 				angle := float32(math.Atan2(float64(nx), float64(-ny))) // the artwork points up
-				r.DrawRotated(m.npcArrow, cx+nx*57-8, cy+ny*57-8, 8, 12, angle, 0, 0, 1, 1, white)
+				ax, ay := keepInCircle(cx-x+nx*57-8, cy-y+ny*57-8)
+				r.DrawRotated(m.npcArrow, x+ax, y+ay, 8, 12, angle, 0, 0, 1, 1, white)
 			}
-			s.Draw(texture, cx+nx*45-16, cy+ny*45-16, size, size, 0, 0, 1, 1, white)
+			ix, iy := keepInCircle(cx-x+nx*45-8, cy-y+ny*45-8) // the icon's middle
+			s.Draw(texture, x+ix-8, y+iy-8, size, size, 0, 0, 1, 1, white)
 			continue
 		}
-		s.Draw(texture, x+px-16, y+py-16, size, size, 0, 0, 1, 1, white)
+		left, top := px-16, py-16
+		if mark.Kind == MapQuestStart || mark.Kind == MapQuestEnd || mark.Kind == MapQuestObjective {
+			ix, iy := keepInCircle(left+size/2, top+size/2)
+			left, top = ix-size/2, iy-size/2
+		}
+		s.Draw(texture, x+left, y+top, size, size, 0, 0, 1, 1, white)
 	}
 }
 
