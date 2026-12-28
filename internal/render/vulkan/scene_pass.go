@@ -34,8 +34,6 @@ type SceneUniforms struct {
 	SunMatrix                             [16]float32
 	SunParams                             [4]float32
 	DayLight, DayLift                     [4]float32
-	Pushers                               [8][4]float32
-	Wind                                  [4]float32
 	Rain                                  [4]float32
 }
 

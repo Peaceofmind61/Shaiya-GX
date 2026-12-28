@@ -16,8 +16,6 @@ layout(set = 0, binding = 8, std140) uniform SceneUniforms {
     vec4 sunParams; // x: capturing depth, y: shadow strength, z: bias, w: realistic water or rich terrain
     vec4 dayLight; // Better Skies: rgb light on the scenery, w: on
     vec4 dayLift;  // rgb ambient fill, w: aurora colour phase
-    vec4 pushers[8]; // what bends the grass: xyz feet, w strength
-    vec4 wind; // x strength (zero is calm), y clock, zw direction
     vec4 rain; // x amount of rain on the water, y clock
 } gx;
 

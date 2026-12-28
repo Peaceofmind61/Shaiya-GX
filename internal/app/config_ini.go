@@ -205,7 +205,6 @@ var configFields = func() []iniField {
 		boolField("GX", "BETTER_WEATHER", func(s *ui.ClientSettings) *bool { return &s.BetterWeather }, false),
 		boolField("GX", "RICH_TERRAIN", func(s *ui.ClientSettings) *bool { return &s.RichTerrain }, false),
 		boolField("GX", "WATER_REFRACTION", func(s *ui.ClientSettings) *bool { return &s.WaterRefraction }, false),
-		boolField("GX", "WIND", func(s *ui.ClientSettings) *bool { return &s.Wind }, false),
 		boolField("GX", "REALISTIC_WATER", func(s *ui.ClientSettings) *bool { return &s.RealisticWater }, false),
 		boolField("GX", "OTHER_COSTUMES", func(s *ui.ClientSettings) *bool { return &s.OtherCostumes }, true),
 		boolField("GX", "OTHER_PETS", func(s *ui.ClientSettings) *bool { return &s.OtherPets }, true),

@@ -5,7 +5,7 @@ package ui
 // greyed out in the Effects page.
 type EffectSupport struct {
 	DynamicShadows, RealisticWater, WaterRefraction, AmbientOcclusion, RichTerrain bool
-	Wind, BetterWeather, BetterSkies, BetterIllumination, VolumetricFog            bool
+	BetterWeather, BetterSkies, BetterIllumination, VolumetricFog                  bool
 	DungeonEnvironments                                                            bool
 }
 
@@ -16,7 +16,6 @@ func (e EffectSupport) Limit(s ClientSettings) ClientSettings {
 	s.WaterRefraction = s.WaterRefraction && e.WaterRefraction
 	s.AmbientOcclusion = s.AmbientOcclusion && e.AmbientOcclusion
 	s.RichTerrain = s.RichTerrain && e.RichTerrain
-	s.Wind = s.Wind && e.Wind
 	s.BetterWeather = s.BetterWeather && e.BetterWeather
 	s.BetterSkies = s.BetterSkies && e.BetterSkies
 	s.BetterIllumination = s.BetterIllumination && e.BetterIllumination
@@ -41,8 +40,6 @@ func (m *GameMenu) unavailable(v *bool) bool {
 		return !e.AmbientOcclusion
 	case &s.RichTerrain:
 		return !e.RichTerrain
-	case &s.Wind:
-		return !e.Wind
 	case &s.BetterWeather:
 		return !e.BetterWeather
 	case &s.BetterSkies:

@@ -56,8 +56,6 @@ type worldView struct {
 	sunFlare                    sunFlare
 	weather                     weatherView
 	day                         dayView
-	grass                       grassBend
-	windClock                   float32
 	fog                         fogView
 	painted                     bool // this frame uses Better Skies
 	lamps                       []vulkan.NightLight
@@ -1040,19 +1038,6 @@ func (a *App) drawWorldView(w, h int) {
 		v.shadow.Delete()
 		v.shadow, v.shadowAttempted = nil, false
 	}
-	// Wind: outdoors only, faster and stronger as the weather turns.
-	s.Wind = [4]float32{}
-	if settings.Wind && v.world.Sky != nil && !a.editorPreview {
-		storm := float32(0) // only rain brings gales; snow falls on a steady breeze
-		if v.weather.kind == proto.WeatherRain {
-			storm = min(max(v.weather.blend, 0), 1)
-		}
-		v.windClock += float32(a.frameDT) * (1 + 1.8*storm)
-		if v.windClock > 3600 {
-			v.windClock -= 3600
-		}
-		s.Wind = [4]float32{1 + 1.2*storm, v.windClock, .8, .6}
-	}
 	// Rain on the water: Better Weather's rain strikes it with rings and chop.
 	s.Rain = [4]float32{}
 	if settings.BetterWeather && v.weather.settledKind == proto.WeatherRain && !underwater {
@@ -1173,10 +1158,6 @@ func (a *App) drawWorldView(w, h int) {
 	// The blended grass writes over effects drawn before it, which keep no
 	// depth, so they are held back until it is down.
 	s.HoldEffects()
-	s.Pushers = [render.GrassPushers][4]float32{}
-	if v.world.WLD == nil || !v.world.WLD.Dungeon { // dungeon "grass" is webs and stains
-		s.Pushers = v.grass.pushers(v, float32(a.frameDT))
-	}
 	a.drawWorldContents(eye, underwater)
 	var emerged [4]float32
 	if surfaceVisible && !underwater {

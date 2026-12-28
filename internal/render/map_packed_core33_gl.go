@@ -39,8 +39,6 @@ uniform int imageCount;
 uniform vec4 clipPlane;
 uniform vec3 lightDir;
 uniform float ambient;
-uniform vec4 pushers[8];
-uniform vec4 wind;
 out vec2 vUV, vUV2;
 out float vDepth, vDiffuse;
 flat out vec4 vMaterial;
@@ -49,48 +47,6 @@ int imageSlot(uint id) {
 		if (imageIDs[slot]==id) return slot;
 	}
 	return 0;
-}
-// Grass gives way around whoever walks through it; foliage and grass lean with the wind.
-vec3 grassBend(mat4 world, vec3 local) {
-	vec3 at=(world*vec4(local,1)).xyz;
-	vec3 root=world[3].xyz;
-	float height=clamp((at.y-root.y)/1.1,0.0,1.0);
-	if (height<=0.0) return vec3(0.0);
-	vec3 move=vec3(0.0);
-	for (int i=0;i<8;i++) {
-		vec4 p=pushers[i];
-		if (p.w<=0.0 || abs(p.y-root.y)>3.0) continue;
-		vec2 away=at.xz-p.xz;
-		float far_=length(away);
-		float push=(1.0-smoothstep(0.35,1.7,far_))*p.w;
-		if (push<=0.0) continue;
-		move.xz+=away/max(far_,0.05)*push*0.85;
-		move.y-=push*0.45;
-	}
-	float reach=length(move.xz);
-	if (reach>1.0) move.xz/=reach;
-	move.y=max(move.y,-0.6);
-	mat3 basis=mat3(world);
-	return (transpose(basis)*(move*height))/max(dot(basis[0],basis[0]),1e-4);
-}
-vec3 windBend(mat4 world, vec3 local, float alpha) {
-	if (wind.x<=0.0) return vec3(0.0);
-	vec3 at=(world*vec4(local,1)).xyz;
-	vec3 root=world[3].xyz;
-	float up=at.y-root.y;
-	float amount;
-	if (alpha<-1.5) amount=clamp(up/1.1,0.0,1.0)*0.06;
-	else if (alpha>=3.0) amount=smoothstep(0.5,6.0,up)*0.12;
-	else return vec3(0.0);
-	if (amount<=0.0) return vec3(0.0);
-	float t=wind.y;
-	float phase=dot(root.xz,vec2(0.37,0.21));
-	float gust=0.55+0.45*(sin(t*1.1+phase)*0.6+sin(t*2.3+phase*1.7+at.y*0.35)*0.4);
-	float flutter=sin(t*5.0+dot(at,vec3(1.3,2.1,1.7)))*0.12*(alpha>=0.0?1.0:0.6);
-	vec2 away=wind.zw*(gust+flutter)*amount*wind.x;
-	vec3 move=vec3(away.x,-length(away)*0.15,away.y);
-	mat3 basis=mat3(world);
-	return (transpose(basis)*move)/max(dot(basis[0],basis[0]),1e-4);
 }
 void main() {
 	int i=int(record)*4;
@@ -101,8 +57,6 @@ void main() {
 	uvec4 material=uvec4(x.w,y.w,z.w,t.w);
 	float mapAlpha=uintBitsToFloat(material.z);
 	vec3 local=position;
-	if (mapAlpha<-1.5) local+=grassBend(world,local);
-	local+=windBend(world,local,mapAlpha);
 	vec4 absolute=world*vec4(local,1);
 	vec4 eyeSpace;
 	if (cameraEye.w==0.0) {
@@ -187,7 +141,6 @@ type packedMapShader struct {
 	clip, light, ambient, fog, fogRange int32
 	imageIDs, imageCount                int32
 	view, projection, eye               int32
-	pushers, wind                       int32
 	day                                 dayUniforms
 	recordLimit, atlasHeight            int
 }
@@ -216,7 +169,6 @@ func (p *packedMapShader) init(translucent bool) error {
 	p.fog, p.fogRange = location("fogColor"), location("fogRange")
 	p.view, p.projection, p.eye = location("view"), location("projection"), location("cameraEye")
 	p.imageIDs, p.imageCount = location("imageIDs[0]"), location("imageCount")
-	p.pushers, p.wind = location("pushers[0]"), location("wind")
 	p.day = dayLocations(p.program)
 	var old int32
 	gl.GetIntegerv(gl.CURRENT_PROGRAM, &old)
@@ -608,8 +560,6 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 	}
 	gl.Uniform4f(shader.eye, s.cameraEye[0], s.cameraEye[1], s.cameraEye[2], relative)
 	gl.Uniform4fv(shader.clip, 1, &s.ClipPlane[0])
-	gl.Uniform4fv(shader.pushers, int32(len(s.Pushers)), &s.Pushers[0][0])
-	gl.Uniform4fv(shader.wind, 1, &s.Wind[0])
 	shader.day.set(s)
 	gl.Uniform3f(shader.light, s.LightDir[0], s.LightDir[1], s.LightDir[2])
 	gl.Uniform1f(shader.ambient, s.Ambient)
@@ -630,7 +580,7 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 				d := run.serial
 				for _, id := range b.visible[d.first : d.first+d.count] {
 					beginModelFaces(true)
-					s.drawVisibleModel(d.mesh, d.tex, b.Transforms[id], unmarkedAlpha(d.alpha), false, true)
+					s.drawVisibleModel(d.mesh, d.tex, b.Transforms[id], d.alpha, false, true)
 					endModelFaces(true)
 				}
 			} else {

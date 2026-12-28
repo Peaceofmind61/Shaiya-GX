@@ -108,7 +108,6 @@ type ClientSettings struct {
 	DynamicShadows                         bool // sun shadow map; replaces both above outdoors
 	RealisticWater                         bool // depth-coloured water lit by the sun
 	WaterRefraction                        bool // Realistic Water copies the scene to bend its bed; off by default, the bed shows through the blend
-	Wind                                   bool // tree crowns, foliage and grass sway, faster in storms
 	BetterSkies                            bool // painted skies and light by time of day
 	BetterIllumination                     bool // sun rays under Better Skies
 	DungeonEnvironments                    bool // dark dungeons lit by their effects
@@ -370,7 +369,6 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 			m.Settings.RealisticWater = defaults.RealisticWater
 			m.Settings.AmbientOcclusion = defaults.AmbientOcclusion
 			m.Settings.RichTerrain = defaults.RichTerrain
-			m.Settings.Wind = defaults.Wind
 			m.Settings.BetterWeather = defaults.BetterWeather
 			m.Settings.BetterSkies = defaults.BetterSkies
 			m.Settings.VolumetricFog = defaults.VolumetricFog
@@ -505,7 +503,7 @@ func (m *GameMenu) checks() []menuCheck {
 	switch m.Page {
 	case MenuEffects:
 		// Rows of tools/patch_option_effects.py.
-		return []menuCheck{{33, 82, &s.DynamicShadows}, {33, 126, &s.RealisticWater}, {33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 302, &s.BetterSkies}, {33, 346, &s.VolumetricFog}, {33, 390, &s.BetterIllumination}, {33, 434, &s.DungeonEnvironments}, {33, 478, &s.Wind}}
+		return []menuCheck{{33, 82, &s.DynamicShadows}, {33, 126, &s.RealisticWater}, {33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 302, &s.BetterSkies}, {33, 346, &s.VolumetricFog}, {33, 390, &s.BetterIllumination}, {33, 434, &s.DungeonEnvironments}}
 	case MenuSound:
 		return []menuCheck{{33, 284, &s.CharacterSound}, {33, 314, &s.RiskSensor}}
 	case MenuUser:
