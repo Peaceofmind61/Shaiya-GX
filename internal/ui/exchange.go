@@ -28,7 +28,7 @@ func NewDuelPanel(t Textures) (*ExchangePanel, error) {
 		return nil, err
 	}
 	ld := &loader{t: t}
-	p.duel, p.versus = true, ld.get("1on1_battle.png")
+	p.duel, p.versus = true, ld.get("duel_vs.png")
 	// The duel has one stage: a single ready button for each side.
 	p.confirm.OffX = 67
 	p.otherConfirm.OffX = 67
@@ -131,16 +131,16 @@ func (p *ExchangePanel) Draw(s render.QuadDrawer, f *Font, w, h int, name, ownNa
 	p.close.Draw(s)
 }
 
-// drawVersus cuts the round VS badge out of the former duel frame, one row at
-// a time, and sets it in the frame's round icon at the top left.
+// drawVersus draws the VS badge as a disc, one row at a time, in the frame's
+// round icon at the top left.
 func (p *ExchangePanel) drawVersus(s render.QuadDrawer, x, y int) {
-	const srcX, srcY, srcR, cx, cy, r = 101.5, 252.0, 32.0, 29, 30, 22
+	const srcX, srcY, srcR, cx, cy, r = 32.5, 32.0, 32.0, 29, 30, 22
 	for row := -r; row < r; row++ {
 		dy := float64(row) + .5
 		half := float32(math.Sqrt(float64(r*r) - dy*dy))
 		scale := float32(srcR) / float32(r)
 		s.Draw(p.versus, float32(x+cx)-half, float32(y+cy+row), 2*half, 1,
-			(srcX-half*scale)/256, (srcY+float32(row)*scale)/512,
-			(srcX+half*scale)/256, (srcY+float32(row+1)*scale)/512, white)
+			(srcX-half*scale)/66, (srcY+float32(row)*scale)/64,
+			(srcX+half*scale)/66, (srcY+float32(row+1)*scale)/64, white)
 	}
 }
