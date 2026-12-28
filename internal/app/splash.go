@@ -23,6 +23,7 @@ const (
 type splashView struct {
 	art     *render.Texture
 	elapsed float64
+	clock   float64                  // runs on while the picture is held
 	invite  struct{ x, y, w, h int } // where the invitation was last drawn
 	hover   bool
 }
@@ -55,6 +56,7 @@ func (a *App) updateSplash(in *platform.Input, dt float64) bool {
 		s.elapsed = max(s.elapsed, splashFadeIn+splashHold)
 	}
 	// Loading stalls must not eat the picture.
+	s.clock += min(dt, .05)
 	if !s.hover || s.elapsed < splashFadeIn || s.elapsed >= splashFadeIn+splashHold {
 		s.elapsed += min(dt, .05)
 	}
@@ -85,20 +87,23 @@ func (a *App) drawSplash(w, h int) {
 	a.sprites.Draw(a.white, 0, 0, float32(w), float32(h), 0, 0, 1, 1, [4]float32{0, 0, 0, screen})
 	f := a.splashFont
 	const gap, line = 24, 34
-	size := min(s.art.W, h-gap-2*line-32)
-	x, y := (w-size)/2, (h-size-gap-2*line)/2
-	a.sprites.Draw(s.art, float32(x), float32(y), float32(size), float32(size), 0, 0, 1, 1, [4]float32{1, 1, 1, content})
+	size := min(s.art.H, h-gap-2*line-32)
+	k := float32(size) / float32(s.art.H)
+	width := float32(s.art.W) * k
+	x, y := (float32(w)-width)/2, (h-size-gap-2*line)/2
+	a.sprites.Draw(s.art, x, float32(y), width, float32(size), 0, 0, 1, 1, [4]float32{1, 1, 1, content})
+	a.drawSplashAnimation(x, float32(y), k, s.clock, content)
 	y += size + gap
 	text := ui.Tr(splashTextID)
 	f.Draw(a.sprites, text, (w-f.Width(text))/2, y, [4]float32{.86, .84, .80, content}, 0)
 
 	invite := ui.Tr(splashInviteID)
-	width := f.Width(invite)
-	s.invite.x, s.invite.y, s.invite.w, s.invite.h = (w-width)/2, y+line, width, line
+	linkW := f.Width(invite)
+	s.invite.x, s.invite.y, s.invite.w, s.invite.h = (w-linkW)/2, y+line, linkW, line
 	tint := [4]float32{.55, .65, 1, content}
 	if s.hover {
 		tint = [4]float32{.80, .86, 1, content}
 	}
 	f.Draw(a.sprites, invite, s.invite.x, s.invite.y, tint, 0)
-	a.sprites.Draw(a.white, float32(s.invite.x), float32(s.invite.y+line-6), float32(width), 1, 0, 0, 1, 1, tint)
+	a.sprites.Draw(a.white, float32(s.invite.x), float32(s.invite.y+line-6), float32(linkW), 1, 0, 0, 1, 1, tint)
 }
