@@ -116,8 +116,6 @@ type Frame struct {
 	streamedTopologies         map[streamedTopologyKey]streamedTopology
 	scene                      *scenePass
 	depth                      float32
-	occlusionNear              float32 // camera near plane; zero is off
-	occlusionTan               float32 // tangent of half the vertical field of view
 	post                       *postEffects
 	fxaa                       bool
 	temporal                   *temporalAA
@@ -282,7 +280,6 @@ func (f *Frame) Reset() {
 	f.temporalInput = nil
 	f.sceneScissor = vk.Rect2D{}
 	f.SetDistortion(0, 0, 0)
-	f.occlusionNear = 0
 	f.weather = Weather{}
 	f.err = nil
 }
@@ -1248,11 +1245,11 @@ func (f *Frame) sceneEnd() int {
 // marksActors: a later screen pass treats characters differently, so they
 // write a mark in the scene's alpha.
 func (f *Frame) marksActors() bool {
-	return f.occlusionNear > 0 || f.weatherOn()
+	return f.weatherOn()
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 && f.occlusionNear <= 0 && !f.weatherOn() {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 && !f.weatherOn() {
 		return nil
 	}
 	if f.post == nil {
@@ -1272,9 +1269,6 @@ func (f *Frame) preparePostProcess() (err error) {
 	}
 	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
 		err = f.post.initDistortion()
-	}
-	if err == nil && f.occlusionNear > 0 && f.post.occlusionFilter == 0 {
-		err = f.post.initOcclusion()
 	}
 	if err == nil && f.weatherOn() && f.post.weatherFilter == 0 {
 		err = f.post.initWeather()
@@ -1340,16 +1334,10 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	// the actor mark on when occlusion follows.
 	if f.weatherOn() && f.depth == 0 {
 		w := f.weather
-		if f.occlusionNear > 0 {
-			w.keepMark = 1
-		}
 		f.post.weather(cmd, w)
 	}
 	// Reversed depth only: the sky and cleared pixels are zero. This runs before
 	// the other filters, which would overwrite the actor mark in alpha.
-	if f.occlusionNear > 0 && f.depth == 0 {
-		f.post.ambientOcclusion(cmd, f.occlusionNear, f.occlusionTan)
-	}
 	if f.glow > 0 {
 		f.post.glow(cmd, f.glow)
 	}

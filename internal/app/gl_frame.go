@@ -6,7 +6,6 @@ package app
 import (
 	"github.com/Spelunkern/Shaiya-GX/internal/clientlog"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
-	"math"
 )
 
 type glState struct {
@@ -67,8 +66,6 @@ func (a *App) drawGL(w, h int) {
 		a.performance.meter.Begin()
 		defer a.performance.meter.End()
 	}
-	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
-	a.scene3d.RichTerrain = a.clientSettings().RichTerrain && mapView
 	g.frameTarget.Capture(render.V3{}, func() { a.drawFrame(w, h) })
 	g.frameTarget.PresentBrightness(a.clientSettings().Brightness)
 }
@@ -146,15 +143,6 @@ func (a *App) beginSceneScale(w, h int) *render.ScaledTarget {
 func (a *App) applyGLEffects() {
 	if a.gl.frameTarget == nil {
 		return
-	}
-	settings := a.clientSettings()
-	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
-	if settings.AmbientOcclusion && glEffects.AmbientOcclusion && mapView {
-		fov := float32(math.Pi / 4)
-		if a.screen == screenWorld {
-			fov = nativeWorldFOV
-		}
-		a.scene3d.Post.SetOcclusion(.1, fov)
 	}
 	a.scene3d.Post.Apply(a.gl.frameTarget)
 }

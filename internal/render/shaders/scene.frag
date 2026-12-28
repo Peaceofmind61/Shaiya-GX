@@ -25,7 +25,6 @@ layout(binding=5) uniform sampler2D waterNormalA;
 layout(binding=6) uniform sampler2D waterNormalB;
 #ifdef GX_WATER
 #endif
-#include "rich_terrain.glsl"
 VARYING(0) in vec2 vUV;
 VARYING(1) in vec2 vUV2;
 VARYING(2) in float vDiffuse;
@@ -139,11 +138,7 @@ void main() {
 			if (mask > alphaRef && terrainLayerEnabled(vUV2, bit)) {
 				vec2 uv = vUV2 / size;
 				vec4 top;
-				if (gx.sunParams.w > 0.0) {
-					// 0.616 is the sharper read's -0.7 level bias, 2^-0.7.
-					vec3 texel = textureGrad(overlayTextures[2 * layer + 1], uv, dx / size * 0.616, dy / size * 0.616).rgb;
-					top = richShade(overlayTextures[2 * layer + 1], uv, texel, mask, vDepth);
-				} else top = vec4(textureGrad(overlayTextures[2 * layer + 1], uv, dx / size, dy / size).rgb, mask);
+				top = vec4(textureGrad(overlayTextures[2 * layer + 1], uv, dx / size, dy / size).rgb, mask);
 				if (top.a > alphaRef) {
 					sum = mix(sum, top.rgb, top.a);
 					through *= 1.0 - top.a;
@@ -155,8 +150,7 @@ void main() {
 		if (hasTerrainLight != 0) c.rgb *= texture(terrainLight, vUV).rgb;
 		#else
 		float mask = texture(tex0, vUV).a;
-		if (gx.sunParams.w > 0.0) c = richTerrain(tex1, vUV2 / tileSize, mask, alphaRef, vDepth);
-		else c = vec4(texture(tex1, vUV2 / tileSize).rgb, mask);
+		c = vec4(texture(tex1, vUV2 / tileSize).rgb, mask);
 		if (hasTerrainLight != 0) c.rgb *= texture(terrainLight, vUV).rgb;
 		if (!terrainLayerEnabled(vUV2, terrainLayerBit)) discard;
 		#endif

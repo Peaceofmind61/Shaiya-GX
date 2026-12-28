@@ -216,9 +216,6 @@ func (s *Scene3D) vulkanUniforms(world, mv, mvp M4, style vulkanSceneStyle, clip
 		ReflectionViewport: style.waterViewport,
 		Projector:          style.projector,
 	}
-	if style.mode == 1 && s.RichTerrain {
-		uniforms.SunParams[3] = 1
-	}
 	if style.lit {
 		uniforms.MaterialFlags[1] = 1
 	}

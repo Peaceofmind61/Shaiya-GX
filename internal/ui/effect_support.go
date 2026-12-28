@@ -4,14 +4,11 @@ package ui
 // renderer fills it in as each effect is ported; the others stay off and
 // greyed out in the Effects page.
 type EffectSupport struct {
-	AmbientOcclusion, RichTerrain bool
-	BetterWeather, VolumetricFog  bool
+	BetterWeather, VolumetricFog bool
 }
 
 // Limit returns s with every effect this renderer lacks switched off.
 func (e EffectSupport) Limit(s ClientSettings) ClientSettings {
-	s.AmbientOcclusion = s.AmbientOcclusion && e.AmbientOcclusion
-	s.RichTerrain = s.RichTerrain && e.RichTerrain
 	s.BetterWeather = s.BetterWeather && e.BetterWeather
 	s.VolumetricFog = s.VolumetricFog && e.VolumetricFog
 	return s
@@ -25,10 +22,6 @@ func (m *GameMenu) unavailable(v *bool) bool {
 	}
 	s, e := &m.Settings, m.Supported
 	switch v {
-	case &s.AmbientOcclusion:
-		return !e.AmbientOcclusion
-	case &s.RichTerrain:
-		return !e.RichTerrain
 	case &s.BetterWeather:
 		return !e.BetterWeather
 	}

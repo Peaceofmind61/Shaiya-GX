@@ -36,6 +36,8 @@ type Weather struct {
 const weatherBytes = 8 * 16
 
 // SetWeather draws weather over the frame's 3D scene, before the interface.
+var depthSample = colorAccess{vk.IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, vk.PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, vk.ACCESS_2_SHADER_SAMPLED_READ_BIT}
+
 func (f *Frame) SetWeather(w Weather) { f.weather = w }
 
 func (f *Frame) weatherOn() bool { return f.weather.Kind > 0 || f.weather.Fog > 0 }

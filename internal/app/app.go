@@ -891,15 +891,6 @@ func (a *App) Draw(w, h int) {
 		glow = 0
 	}
 	frame.SetPostProcess(glow, settings.Brightness)
-	// The login, server and creation stages keep the original look.
-	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
-	if settings.AmbientOcclusion && mapView && !a.loading.active {
-		near, fov := float32(.1), float32(math.Pi/4)
-		if a.screen == screenWorld {
-			fov = nativeWorldFOV
-		}
-		frame.SetAmbientOcclusion(near, fov)
-	}
 	strength, phase, seed := a.worldDistortion()
 	frame.SetDistortion(strength, phase, seed)
 	sw, sh := scaledSize(w, h, settings.Details)
@@ -916,7 +907,6 @@ func (a *App) Draw(w, h int) {
 		return
 	}
 	a.scene3d.SetReverseDepth(true)
-	a.scene3d.RichTerrain = settings.RichTerrain && mapView
 	a.drawFrame(w, h)
 	frame.RecordError(a.assets.RenderError())
 }

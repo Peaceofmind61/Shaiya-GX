@@ -10,8 +10,8 @@ type DiagnosticState struct {
 	Loading                                 bool
 	Shadows, Water                          bool
 	SkillEffects, MapEffects, BetterWeather bool
-	VolumetricFog, RichTerrain              bool
-	AmbientOcclusion, AntiAliasing, VSync   bool
+	VolumetricFog                           bool
+	AntiAliasing, VSync                     bool
 	Details, VisualDistance                 int
 }
 
@@ -35,8 +35,8 @@ func (a *App) Diagnostics() DiagnosticState {
 	d.Shadows, d.Water = s.Shadows, s.Water
 	d.SkillEffects, d.MapEffects = s.SkillEffects, s.MapEffects
 	d.BetterWeather = s.BetterWeather
-	d.VolumetricFog, d.RichTerrain = s.VolumetricFog, s.RichTerrain
-	d.AmbientOcclusion, d.AntiAliasing, d.VSync = s.AmbientOcclusion, s.AntiAliasing, s.VSync
+	d.VolumetricFog = s.VolumetricFog
+	d.AntiAliasing, d.VSync = s.AntiAliasing, s.VSync
 	d.Details, d.VisualDistance = s.Details, s.VisualDistance
 	return d
 }

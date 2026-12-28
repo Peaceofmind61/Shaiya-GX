@@ -25,8 +25,5 @@ func BrightnessExponent(level int) float32 {
 // The screen-space GX Effects share their sources with the Vulkan renderer;
 // keep these copies identical to ../shaders (see sync_test.go in this folder).
 
-//go:embed ambient_occlusion.frag
-var AmbientOcclusionFragment string
-
 //go:embed weather.frag
 var WeatherFragment string

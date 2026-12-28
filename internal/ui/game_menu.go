@@ -107,8 +107,6 @@ type ClientSettings struct {
 	OtherShadows                           bool // Shadows is Own Shadows
 	VolumetricFog                          bool // low drifting fog
 	BetterWeather                          bool // shader rain and snow instead of the particles
-	RichTerrain                            bool // ground relief, variation and blending
-	AmbientOcclusion                       bool // contact shading of the 3D scene
 	AntiAliasing                           bool // MSAA 4x, the only GX antialiasing mode
 	VSync                                  bool
 	FPSCap                                 bool // limits the game to FPSCapLimit
@@ -359,8 +357,6 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		defaults := DefaultSettingsFor(m.Compatibility)
 		switch m.Page {
 		case MenuEffects:
-			m.Settings.AmbientOcclusion = defaults.AmbientOcclusion
-			m.Settings.RichTerrain = defaults.RichTerrain
 			m.Settings.BetterWeather = defaults.BetterWeather
 			m.Settings.VolumetricFog = defaults.VolumetricFog
 		case MenuSound:
@@ -492,7 +488,7 @@ func (m *GameMenu) checks() []menuCheck {
 	switch m.Page {
 	case MenuEffects:
 		// Rows of tools/patch_option_effects.py.
-		return []menuCheck{{33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 346, &s.VolumetricFog}}
+		return []menuCheck{{33, 258, &s.BetterWeather}, {33, 346, &s.VolumetricFog}}
 	case MenuSound:
 		return []menuCheck{{33, 284, &s.CharacterSound}, {33, 314, &s.RiskSensor}}
 	case MenuUser:

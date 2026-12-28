@@ -34,7 +34,6 @@ type Scene3D struct {
 	LightDir            V3
 	// Realistic Water: depth of the water per terrain sample over the map span.
 
-	RichTerrain      bool // relief, variation and cleaner blends on the ground
 	actorDepth       int
 	Ambient          float32
 	CharacterAmbient float32 // optional UI preview fill; zero keeps native character lighting

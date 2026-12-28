@@ -5,7 +5,6 @@ import (
 	shaders "github.com/Spelunkern/Shaiya-GX/internal/render/glshaders"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
 	"log"
-	"math"
 	"regexp"
 	"strings"
 )
@@ -177,16 +176,9 @@ func (g *glPost) run(p *postProgram, t *WaterTarget, fbo uint32, w, h int32, lay
 // PostEffects holds the frame's requests; the application sets them while it
 // draws and ApplyPostEffects consumes them.
 type PostEffects struct {
-	g         glPost
-	weather   vulkan.Weather
-	hasWeath  bool
-	occlusion bool
-
-	near, tan float32
-}
-
-func (e *PostEffects) SetOcclusion(near, fovY float32) {
-	e.occlusion, e.near, e.tan = true, near, float32(math.Tan(float64(fovY)/2))
+	g        glPost
+	weather  vulkan.Weather
+	hasWeath bool
 }
 
 func (e *PostEffects) Delete() {
@@ -209,11 +201,11 @@ func (e *PostEffects) Delete() {
 // Apply runs the requested effects over the resolved frame in t and clears
 // the requests. It leaves the target bound and the GL state it found.
 func (e *PostEffects) Apply(t *WaterTarget) {
-	weather, occlusion := e.hasWeath, e.occlusion
+	weather := e.hasWeath
 	defer func() {
-		e.hasWeath, e.weather, e.occlusion = false, vulkan.Weather{}, false
+		e.hasWeath, e.weather = false, vulkan.Weather{}
 	}()
-	if t == nil || e.g.failed || !(weather || occlusion) {
+	if t == nil || e.g.failed || !weather {
 		return
 	}
 	g := &e.g
@@ -245,9 +237,6 @@ func (e *PostEffects) Apply(t *WaterTarget) {
 
 	if weather {
 		e.weatherPass(t, w, h)
-	}
-	if occlusion {
-		e.occlusionPass(t, w, h)
 	}
 
 	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, uint32(draw))
@@ -288,23 +277,5 @@ func (e *PostEffects) weatherPass(t *WaterTarget, w, h int32) {
 	p.vec4("w_sun", [4]float32{x.Sun[0], x.Sun[1], x.Sun[2], x.FogStart})
 	g.run(p, t, layer.fbo, layer.width, layer.height, nil, false)
 	p.vec4("w_extra", [4]float32{x.Far, 1, x.FogRamp, x.Fog})
-	g.run(p, t, g.output, w, h, layer, false)
-}
-
-func (e *PostEffects) occlusionPass(t *WaterTarget, w, h int32) {
-	g := &e.g
-	p := g.program("ambient occlusion", shaders.AmbientOcclusionFragment)
-	if p == nil {
-		g.failed = true
-		return
-	}
-	g.copyScene(t)
-	layer := g.layer(2)
-	gl.UseProgram(p.id)
-	gl.Uniform1f(p.loc("params_near"), e.near)
-	gl.Uniform1f(p.loc("params_tanHalf"), e.tan)
-	gl.Uniform1i(p.loc("params_mode"), 0)
-	g.run(p, t, layer.fbo, layer.width, layer.height, nil, false)
-	gl.Uniform1i(p.loc("params_mode"), 1)
 	g.run(p, t, g.output, w, h, layer, false)
 }

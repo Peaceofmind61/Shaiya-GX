@@ -167,10 +167,6 @@ type postEffects struct {
 	lightScreen                        *screenPass
 	lightOutput, lightLayer            attachment
 	lightInput                         [2]vk.DescriptorSet
-	occlusionScreen                    *screenPass
-	occlusionOutput, occlusion         attachment
-	occlusionFilter                    vk.Pipeline
-	occlusionInput                     [2]vk.DescriptorSet
 	aaColor                            attachment
 	distortionColor                    attachment
 	distortionFilter                   vk.Pipeline
@@ -275,13 +271,6 @@ func (p *postEffects) close() {
 			vk.DestroyPipeline(d.logical, pipeline, nil)
 		}
 	}
-	if p.occlusionFilter != 0 {
-		vk.DestroyPipeline(d.logical, p.occlusionFilter, nil)
-	}
-	if p.occlusionScreen != nil {
-		p.occlusionScreen.close()
-	}
-	p.occlusionOutput.close(d)
 	if p.lightScreen != nil {
 		p.lightScreen.close()
 	}
@@ -295,7 +284,6 @@ func (p *postEffects) close() {
 	}
 	p.weatherOutput.close(d)
 	p.weatherLayer.close(d)
-	p.occlusion.close(d)
 	p.screen.close()
 	p.aaColor.close(d)
 	p.distortionColor.close(d)
