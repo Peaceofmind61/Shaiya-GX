@@ -134,43 +134,6 @@ func addLight(s *render.Scene3D, at render.V3, color [3]float32, radius float32)
 	s.AddNightLight(vulkan.NightLight{Pos: at, Radius: radius, Color: color})
 }
 
-// Wall torches are the dungeon reference: lamp glow about 2.3, pool radius 12,
-// and lamp colour no stronger than 0.82.
-const dungeonTorchGlow, dungeonTorchReach, dungeonTorchPower = 2.3, 12, .82
-
-func effectGlow(emitters []effectEmitter) (size float32) {
-	for _, e := range emitters {
-		if e.definition == nil || e.definition.Parameters().DestinationBlend != blendOne {
-			continue
-		}
-		for _, key := range e.definition.Sub3 {
-			size = max(size, key.Unk1, key.Unk2)
-		}
-	}
-	return size
-}
-
-func dungeonGlow(size float32) float32 {
-	if size <= dungeonTorchGlow {
-		return 1
-	}
-	return dungeonTorchGlow / size
-}
-
-// dungeonLamp keeps a dungeon light inside the wall-torch pool. A taller lamp
-// stays short, and a larger or stronger lamp throws less colour.
-func dungeonLamp(color [3]float32, radius, glow float32) ([3]float32, float32) {
-	radius = min(radius, dungeonTorchReach)
-	scale := glow
-	if power := max(color[0], color[1], color[2]); power > dungeonTorchPower {
-		scale *= dungeonTorchPower / power
-	}
-	for i := range color {
-		color[i] *= scale
-	}
-	return color, radius
-}
-
 // groundLight keeps a lamp over the floor under it. A flame on a tall pillar
 // still reaches that floor, and a placement buried below it does not light
 // the surface from underneath.

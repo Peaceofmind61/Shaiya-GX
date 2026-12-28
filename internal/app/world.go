@@ -972,14 +972,8 @@ func (a *App) drawWorldView(w, h int) {
 		s.DayLight, s.DayLift = sky.lighting(v.day.seconds, v.weather.blend)
 		s.NightGlow = sky.lamps * nightLightIntensity
 	}
-	dungeon := settings.DungeonEnvironments && v.world.WLD != nil && v.world.WLD.Dungeon
-	s.DimDungeonGlow = dungeon
-	if dungeon {
-		v.painted = false // there is no hour of the day down here
-		weatherColor = a.darkenDungeon(weatherColor)
-	}
 	s.FogColor, s.FogStart, s.FogEnd = weatherColor, weatherNear, weatherFar
-	if v.weather.blend > 0 || v.painted || dungeon {
+	if v.weather.blend > 0 || v.painted {
 		s.ClearBackground(weatherColor)
 	}
 	underwaterColor, underwater := v.world.UnderwaterFogAt(eye)
@@ -1234,20 +1228,12 @@ func (a *App) drawWorldView(w, h int) {
 	if settings.DynamicShadows && !underwater {
 		s.SetShadowCamera(cameraWeather(s.View, eye, weatherFar, far))
 	}
-	if dungeon {
-		a.addTorchLight()
-	}
 	if !underwater && s.NightGlow > 0.01 {
 		reach := float32(1)
 		if v.painted {
 			reach = v.day.current.lightReach()
 		}
 		v.lamps = render.PickNightLights(v.lamps, s.Lights, eye, render.ViewFrustum(s.View, s.VisibilityProjection()), s.NightGlow, reach)
-		if dungeon {
-			for i := range v.lamps {
-				v.lamps[i].Radius *= dungeonReach
-			}
-		}
 		s.SetNightLights(vulkan.NightLights{
 			Right: [3]float32{s.View[0], s.View[4], s.View[8]}, Up: [3]float32{s.View[1], s.View[5], s.View[9]},
 			Forward: [3]float32{s.View[2], s.View[6], s.View[10]}, Eye: eye,

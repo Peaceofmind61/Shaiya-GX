@@ -6,7 +6,6 @@ package ui
 type EffectSupport struct {
 	DynamicShadows, RealisticWater, WaterRefraction, AmbientOcclusion, RichTerrain bool
 	BetterWeather, BetterSkies, BetterIllumination, VolumetricFog                  bool
-	DungeonEnvironments                                                            bool
 }
 
 // Limit returns s with every effect this renderer lacks switched off.
@@ -20,7 +19,6 @@ func (e EffectSupport) Limit(s ClientSettings) ClientSettings {
 	s.BetterSkies = s.BetterSkies && e.BetterSkies
 	s.BetterIllumination = s.BetterIllumination && e.BetterIllumination
 	s.VolumetricFog = s.VolumetricFog && e.VolumetricFog
-	s.DungeonEnvironments = s.DungeonEnvironments && e.DungeonEnvironments
 	return s
 }
 
@@ -48,8 +46,6 @@ func (m *GameMenu) unavailable(v *bool) bool {
 		return !e.BetterIllumination
 	case &s.VolumetricFog:
 		return !e.VolumetricFog
-	case &s.DungeonEnvironments:
-		return !e.DungeonEnvironments
 	}
 	return false
 }

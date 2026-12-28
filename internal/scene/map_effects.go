@@ -43,7 +43,6 @@ type mapEffects struct {
 	visible   []*Effect
 	failed    map[int]bool
 	radii     map[int32]float32
-	dungeon   bool
 }
 
 func (a *Assets) worldEffectLibrary(file string) (*effect.Library, error) {
@@ -98,7 +97,7 @@ func (w *World) loadMapEffects(parent *Assets) {
 		return
 	}
 	f := &mapEffects{assets: parent.fork(), file: file, library: lib, failed: make(map[int]bool),
-		radii: effectSequenceBounds(parent, lib, w.WLD.Effects), dungeon: w.WLD.Dungeon}
+		radii: effectSequenceBounds(parent, lib, w.WLD.Effects)}
 	f.setPlacements(w.WLD.Effects)
 	w.mapFX = f
 }
@@ -220,12 +219,6 @@ func (w *World) prepareMapEffects(s *render.Scene3D, include func(*mapEffect) bo
 		if placed.instance == nil {
 			continue
 		}
-		// Without Dungeon Environments the effects keep their original look.
-		dim := f.dungeon && s.DimDungeonGlow
-		placed.instance.glowScale = 0
-		if dim {
-			placed.instance.glowScale = dungeonGlow(effectGlow(placed.instance.emitters))
-		}
 		f.updates = append(f.updates, EffectUpdate{placed.instance, w.frameDT})
 		f.active = append(f.active, i)
 		if light := placed.instance.light; s.NightGlow > 0 && light.lit() {
@@ -237,9 +230,6 @@ func (w *World) prepareMapEffects(s *render.Scene3D, include func(*mapEffect) bo
 			}
 			if lit {
 				color := light.color
-				if dim {
-					color, radius = dungeonLamp(color, radius, placed.instance.glowScale)
-				}
 				addLight(s, at, color, radius)
 			}
 		}

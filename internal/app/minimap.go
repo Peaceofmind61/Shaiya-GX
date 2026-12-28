@@ -406,8 +406,7 @@ func (a *App) drawMinimap(w, h int, full bool) {
 		a.minimap.Caption = "01.02 15:04"
 	}
 	a.minimap.Day = 0
-	if a.clientSettings().BetterSkies && a.wv.world.Sky != nil &&
-		!(a.clientSettings().DungeonEnvironments && a.wv.world.WLD != nil && a.wv.world.WLD.Dungeon) {
+	if a.clientSettings().BetterSkies && a.wv.world.Sky != nil {
 		a.minimap.Day = a.wv.day.index() + 1
 		// Weather replaces the time of day while it lasts, whatever the hour.
 		if a.clientSettings().BetterWeather && a.wv.weather.blend > .5 {
