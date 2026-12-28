@@ -18,10 +18,17 @@ func (b *BuffLayout) Rect(w, h, count int) (x, y, width, height int) {
 	count = max(1, min(count, BuffColumns*BuffLines))
 	width = max(32, min(count, columns)*38-6)
 	height = max(37, ((count+columns-1)/columns)*44-7)
-	dx := max(0, min(w/2+128, w-width))
-	x, y = b.Position.Origin(w, h, width, height, dx, 60)
+	// The strip hangs from its first full row: more effects only add rows
+	// below, never moving the ones already shown.
+	anchorW, anchorH := b.Anchor(w)
+	x, y = b.Position.Origin(w, h, anchorW, anchorH, max(0, min(w/2+128, w-anchorW)), 60)
 	return
 }
+// Anchor is the size the saved position refers to, whatever the effect count.
+func (b *BuffLayout) Anchor(w int) (width, height int) {
+	return max(32, max(1, min(BuffColumns, w/38))*38-6), 37
+}
+
 func (b *BuffLayout) Slot(w, h, index, count int) (int, int) {
 	x, y, _, _ := b.Rect(w, h, count)
 	columns := max(1, min(BuffColumns, w/38))

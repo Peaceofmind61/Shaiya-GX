@@ -466,6 +466,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	if count := len(a.buffOrder()); count > 0 {
 		x, y, width, height := a.buffLayout.Rect(w, h, count)
 		if pointInside(in, x, y, width, height) {
+			width, height = a.buffLayout.Anchor(w)
 			a.windowDrag = windowDrag{position: &a.buffLayout.Position, offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: width, height: height}
 			if i := a.buffHit(w, h, in.MouseX, in.MouseY); i >= 0 && a.buffs.rows[i].buff.Skill == warehouseCallSkill {
 				a.windowDrag.pressX, a.windowDrag.pressY = in.MouseX, in.MouseY
