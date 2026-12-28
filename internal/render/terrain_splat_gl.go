@@ -76,7 +76,7 @@ void main() {
 		fmt.Fprintf(&b, ` a = texture(masks[%[2]d], vUV).a;
  if (a > 7.5/255.0 && terrainLayerEnabled(vUV2, bits[%[1]d]))
  {
-  vec3 t = textureGrad(tiles[%[1]d], vUV2 / sizes[%[1]d], sharp * dx / sizes[%[1]d], sharp * dy / sizes[%[1]d]).rgb;
+  vec3 t = textureGrad(tiles[%[1]d], vUV2 / sizes[%[1]d], dx / sizes[%[1]d], dy / sizes[%[1]d]).rgb;
   c = mix(c, t, a);
  }
 `, i, i-1)
