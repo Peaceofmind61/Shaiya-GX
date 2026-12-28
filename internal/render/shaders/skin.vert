@@ -37,6 +37,7 @@ precise gl_Position;
 layout(location=7) flat out int vSkinSlot;
 layout(location=8) flat out float vSkinAlphaRef;
 #endif
+layout(location=9) out vec4 vSun;
 void main() {
 	vec4 p = vec4(pos, 1.0);
 	vec3 n = nrm;
@@ -73,6 +74,7 @@ void main() {
 	}
 	vec4 local = vec4(p.xyz, 1.0);
 	gl_Position = mvp * local;
+	vSun = gx.sunMatrix * (model * local);
 	vProjection = vec4(0);
 #ifdef GX_FRAGMENT_CLIP
 	vClipDistance = dot(model * local, clipPlane);

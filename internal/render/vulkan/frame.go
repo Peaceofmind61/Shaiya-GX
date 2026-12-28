@@ -70,6 +70,11 @@ type SpriteOptions struct {
 // Frame records GX scene and UI draws for a fixed-size target. Reset it
 // before recording a new frame.
 type Frame struct {
+	weather                     Weather
+	rays                        SunRays
+	lights                      NightLights
+	actorRanges                 [][2]int // meshes of characters, their gear included
+	sunShadow                   *SpriteTexture
 	distortion, distortionPhase float32
 	distortionSeed              uint32
 
@@ -114,6 +119,8 @@ type Frame struct {
 	streamedTopologies         map[streamedTopologyKey]streamedTopology
 	scene                      *scenePass
 	depth                      float32
+	occlusionNear              float32 // camera near plane; zero is off
+	occlusionTan               float32 // tangent of half the vertical field of view
 	post                       *postEffects
 	fxaa                       bool
 	temporal                   *temporalAA
@@ -218,6 +225,7 @@ func (f *Frame) Close() {
 }
 
 func (f *Frame) Reset() {
+	f.sunShadow = nil
 	if f.pending != nil {
 		if err := f.pending.wait(); err != nil {
 			f.RecordError(err)
@@ -270,6 +278,7 @@ func (f *Frame) Reset() {
 	f.paletteMatrices = f.paletteMatrices[:0]
 	f.palettes = f.palettes[:0]
 	f.overlays = f.overlays[:0]
+	f.actorRanges = f.actorRanges[:0]
 	f.depth = 1
 	f.background = nil
 	f.depthRequested, f.depthReady = false, false
@@ -277,6 +286,10 @@ func (f *Frame) Reset() {
 	f.temporalInput = nil
 	f.sceneScissor = vk.Rect2D{}
 	f.SetDistortion(0, 0, 0)
+	f.occlusionNear = 0
+	f.weather = Weather{}
+	f.rays = SunRays{}
+	f.lights = NightLights{}
 	f.err = nil
 }
 
@@ -1192,8 +1205,19 @@ func (f *Frame) prepare() error {
 		sceneEnd := f.sceneEnd()
 		for i := range f.meshes {
 			f.meshes[i].samples = vk.SAMPLE_COUNT_1_BIT
+			// Only the scene the occlusion pass reads is marked: elsewhere,
+			// as in portraits, alpha is part of the picture.
+			f.meshes[i].markActor = false
 			if i < sceneEnd {
+				f.meshes[i].markActor = f.marksActors() && f.meshes[i].skinned()
 				f.meshes[i].samples = f.sceneTarget().samples
+			}
+		}
+		if f.marksActors() {
+			for _, r := range f.actorRanges {
+				for i := r[0]; i < min(r[1], sceneEnd); i++ {
+					f.meshes[i].markActor = true
+				}
 			}
 		}
 		if f.scene == nil {
@@ -1227,8 +1251,14 @@ func (f *Frame) sceneEnd() int {
 	return len(f.meshes)
 }
 
+// marksActors: a later screen pass treats characters differently, so they
+// write a mark in the scene's alpha.
+func (f *Frame) marksActors() bool {
+	return f.occlusionNear > 0 || f.weatherOn() || len(f.lights.Lights) > 0
+}
+
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 && f.occlusionNear <= 0 && !f.weatherOn() && f.rays.Strength <= 0 && len(f.lights.Lights) == 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1249,6 +1279,18 @@ func (f *Frame) preparePostProcess() (err error) {
 	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
 		err = f.post.initDistortion()
 	}
+	if err == nil && f.occlusionNear > 0 && f.post.occlusionFilter == 0 {
+		err = f.post.initOcclusion()
+	}
+	if err == nil && f.weatherOn() && f.post.weatherFilter == 0 {
+		err = f.post.initWeather()
+	}
+	if err == nil && len(f.lights.Lights) > 0 && f.post.lightFilter == 0 {
+		err = f.post.initLights()
+	}
+	if err == nil && f.rays.Strength > 0 && f.post.raysFilter == 0 {
+		err = f.post.initRays()
+	}
 	if err != nil {
 		f.post.close()
 		f.post = nil
@@ -1257,6 +1299,9 @@ func (f *Frame) preparePostProcess() (err error) {
 }
 
 func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
+	if f.marksActors() && !f.writeAlpha {
+		clear[3] = 1 // opaque except where actors mark themselves
+	}
 	for _, pass := range f.texturePasses {
 		pass.frame.recordTexture(cmd, pass.clear)
 	}
@@ -1305,8 +1350,24 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	}
 	// Weather comes first, so that occlusion also shades settled snow; it hands
 	// the actor mark on when occlusion follows.
+	if len(f.lights.Lights) > 0 && f.depth == 0 {
+		f.post.nightLights(cmd, f.lights)
+	}
+	if f.weatherOn() && f.depth == 0 {
+		w := f.weather
+		if f.occlusionNear > 0 {
+			w.keepMark = 1
+		}
+		f.post.weather(cmd, w)
+	}
 	// Reversed depth only: the sky and cleared pixels are zero. This runs before
 	// the other filters, which would overwrite the actor mark in alpha.
+	if f.occlusionNear > 0 && f.depth == 0 {
+		f.post.ambientOcclusion(cmd, f.occlusionNear, f.occlusionTan)
+	}
+	if f.rays.Strength > 0 && f.depth == 0 {
+		f.post.sunRays(cmd, f.rays)
+	}
 	if f.glow > 0 {
 		f.post.glow(cmd, f.glow)
 	}
@@ -1330,4 +1391,34 @@ func (f *Frame) output() attachment {
 		return f.post.toned
 	}
 	return f.target.color
+}
+
+// SetSunShadow retains the depth texture until this frame resets. A reflection
+// can sample it too, so the texture's producer need not outlive its consumers.
+func (f *Frame) SetSunShadow(t *SpriteTexture) {
+	if t == f.sunShadow {
+		return
+	}
+	if t != nil {
+		if !t.Valid() || t.device != f.device {
+			f.RecordError(fmt.Errorf("Vulkan sun shadow texture is closed or belongs to another device"))
+			return
+		}
+		t.users++
+		f.retained = append(f.retained, t)
+	}
+	f.sunShadow = t
+}
+
+// SunShadow returns the texture given to SetSunShadow.
+func (f *Frame) SunShadow() *SpriteTexture { return f.sunShadow }
+
+// BeginActor and EndActor bracket the meshes of characters, skinned or rigid,
+// which ambient occlusion treats apart from the scenery.
+func (f *Frame) BeginActor() { f.actorRanges = append(f.actorRanges, [2]int{len(f.meshes), 0}) }
+
+func (f *Frame) EndActor() {
+	if n := len(f.actorRanges); n != 0 {
+		f.actorRanges[n-1][1] = len(f.meshes)
+	}
 }

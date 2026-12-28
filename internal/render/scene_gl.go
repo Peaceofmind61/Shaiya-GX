@@ -61,7 +61,7 @@ func NewScene3D() (*Scene3D, error) {
 		gl.ProgramUniform1i(p, u("effectKeyAtlas"), 14)
 		gl.ProgramUniform1i(p, u("effectPoseAtlas"), 15)
 	}
-	return &Scene3D{prog: p, uClothBase: u("clothBase"), uInstanced: u("instanced"), uInstanceColorOffset: u("instanceColorOffset"), uEffectPoseOffset: u("effectPoseOffset"), uTerrainLight: u("hasTerrainLight"), uTerrainLayerBit: u("terrainLayerBit"), uWorld: u("world"), uViewProj: u("worldViewProj"), uView: u("worldView"), uLight: u("lightDir"),
+	return &Scene3D{prog: p, day: dayLocations(p), uRealistic: u("waterRealistic"), uWaterLight: u("waterLight"), uRain: u("rainWater"), uClothBase: u("clothBase"), uInstanced: u("instanced"), uInstanceColorOffset: u("instanceColorOffset"), uEffectPoseOffset: u("effectPoseOffset"), uTerrainLight: u("hasTerrainLight"), uTerrainLayerBit: u("terrainLayerBit"), uWorld: u("world"), uViewProj: u("worldViewProj"), uView: u("worldView"), uLight: u("lightDir"),
 		uAmb: u("ambient"), uLit: u("lit"), uMode: u("mode"), uRef: u("alphaRef"), uFogColor: u("fogColor"), uFogRange: u("fogRange"), uTile: u("tileSize"), uTint: u("tint"), uUVOff: u("uvOffset"), uClipPlane: u("clipPlane"), uWaterReflection: u("hasWaterReflection"), uWaterViewport: u("waterViewport"), uWaterNormals: u("hasWaterNormals"), uWaterTime: u("waterTime"), uWaterBelow: u("waterBelow"),
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255}, nil
 }
@@ -92,6 +92,7 @@ func (s *Scene3D) BeginGL() {
 	gl.Uniform1f(s.uAmb, s.Ambient)
 	gl.Uniform3f(s.uFogColor, s.FogColor[0], s.FogColor[1], s.FogColor[2])
 	gl.Uniform2f(s.uFogRange, s.FogStart, s.FogEnd)
+	s.day.set(s)
 }
 
 func (s *Scene3D) EndGL() {
@@ -105,6 +106,9 @@ func (s *Scene3D) EndGL() {
 }
 
 func (s *Scene3D) DrawSolidGL(m *Mesh, tint [4]float32) {
+	if s.sunCapture { // the sun depth holds solid casters only
+		return
+	}
 	id := Identity()
 
 	s.setWorld(id)
@@ -117,6 +121,9 @@ func (s *Scene3D) DrawSolidGL(m *Mesh, tint [4]float32) {
 }
 
 func (s *Scene3D) DrawWaterGL(m *Mesh, t *Texture, tileSize float32, tint [4]float32) {
+	if s.sunCapture { // the sun depth holds solid casters only
+		return
+	}
 	id := Identity()
 
 	s.setWorld(id)
@@ -125,6 +132,28 @@ func (s *Scene3D) DrawWaterGL(m *Mesh, t *Texture, tileSize float32, tint [4]flo
 	gl.Uniform1f(s.uRef, 0)
 	gl.Uniform1f(s.uTile, tileSize)
 	gl.Uniform4f(s.uTint, tint[0], tint[1], tint[2], tint[3])
+	realistic := s.RealisticWater && s.WaterDepth != nil && s.WaterNormals[0] != nil && s.WaterNormals[1] != nil && !s.WaterBelow
+	gl.Uniform1i(s.uRealistic, b2i(realistic))
+	if realistic {
+		// The same lighting terms the Vulkan draw hands the water.
+		light := s.WaterLighting
+		if light[2] == 0 {
+			light = M4{1, 1, 1, 0, 1, .97, .87, 0, 0, .643, .766, 0}
+		} else {
+			level := min(max((light[0]-.06)/.37, 0), 1)
+			light[0] = level * level * (3 - 2*level)
+		}
+		gl.UniformMatrix4fv(s.uWaterLight, 1, false, &light[0])
+		gl.Uniform4fv(s.uRain, 1, &s.Rain[0])
+		gl.Uniform2f(s.uUVOff, s.WaterSpan, 0)
+		gl.Uniform1f(s.uWaterTime, s.WaterTime)
+		gl.BindTextureUnit(1, s.WaterDepth.ID)
+		gl.BindTextureUnit(5, s.WaterNormals[0].ID)
+		gl.BindTextureUnit(6, s.WaterNormals[1].ID)
+		var viewport [4]int32
+		gl.GetIntegerv(gl.VIEWPORT, &viewport[0])
+		gl.Uniform4f(s.uWaterViewport, float32(viewport[0]), float32(viewport[1]), float32(viewport[2]), float32(viewport[3]))
+	}
 	if s.WaterReflection != nil && s.WaterReflection.color != 0 {
 		var viewport [4]int32
 		gl.GetIntegerv(gl.VIEWPORT, &viewport[0])
@@ -262,7 +291,20 @@ func (s *Scene3D) EndSkyGL() {
 	gl.Disable(gl.BLEND)
 }
 
+// drawPaintedSkyGL draws the dome from the palette (Better Skies).
+func (s *Scene3D) drawPaintedSkyGL(m *Mesh, world, palette M4) {
+	s.setWorld(world)
+	gl.Uniform1i(s.uMode, 14)
+	gl.Uniform1i(s.uLit, 0)
+	gl.UniformMatrix4fv(s.day.palette, 1, false, &palette[0])
+	s.blend(false)
+	m.Draw()
+}
+
 func (s *Scene3D) DrawUnlitTintGL(m *Mesh, t *Texture, world M4, tint [4]float32, uvOff [2]float32) {
+	if s.sunCapture { // the sun depth holds solid casters only
+		return
+	}
 
 	s.setWorld(world)
 	gl.Uniform1i(s.uMode, 3)
@@ -289,6 +331,9 @@ func (s *Scene3D) drawLightmappedGL(m *Mesh, t, lm *Texture, visible bool) {
 }
 
 func (s *Scene3D) DrawTintedGL(m *Mesh, t *Texture, world M4, tint [4]float32, blend, additive bool) {
+	if s.sunCapture { // the sun depth holds solid casters only
+		return
+	}
 	if t == nil {
 		return
 	}
@@ -372,6 +417,9 @@ func (s *Scene3D) drawModelFadedGL(m *Mesh, t *Texture, world M4, alphaRef, opac
 }
 
 func (s *Scene3D) DrawClothOverlayGL(m *Mesh, t *Texture, world M4, tint [4]float32) {
+	if s.sunCapture { // the sun depth holds solid casters only
+		return
+	}
 	if s.Shadow || s.meshOccluded(m, world) {
 		return
 	}
@@ -384,62 +432,57 @@ func (s *Scene3D) DrawClothOverlayGL(m *Mesh, t *Texture, world M4, tint [4]floa
 
 // sceneGL is the OpenGL state of a Scene3D.
 type sceneGL struct {
-	coreEffectUploadBytes       int
-	uniformWorld                M4
-	uniformView                 M4
-	uniformVP                   M4
-	worldUniformsValid          bool
-	effectPoseAtlas             vertexTexels
-	effectColorAtlas            vertexTexels
-	instanceBuffer              uint32
-	instanceBytes               uint64
-	instanceCount               int
-	instanceData                []float32
-	uInstanced                  int32
-	uClothBase                  int32
-	uInstanceColorOffset        int32
-	uEffectPoseOffset           int32
-	uTerrainLight               int32
-	uTerrainLayerBit            int32
-	effectStream                *Mesh
-	effectQueue                 effectQueue
-	effectPipeline              effectPipeline
-	mapPipeline                 mapPipeline
-	packedMapProgram            packedMapShader
-	packedTranslucentMapProgram packedMapShader
-	prog                        uint32
-	uWorld                      int32
-	uViewProj                   int32
-	uView                       int32
-	uLight                      int32
-	uAmb                        int32
-	uLit                        int32
-	uMode                       int32
-	uRef                        int32
-	uFogColor                   int32
-	uFogRange                   int32
-	uTile                       int32
-	uTint                       int32
-	uUVOff                      int32
-	uClipPlane                  int32
-	uWaterReflection            int32
-	uWaterViewport              int32
-	uWaterNormals               int32
-	uWaterTime                  int32
-	uWaterBelow                 int32
-	terrainIndirect             uint32
-	terrainIndirectBytes        uint64
-	terrainCommands             []terrainCommand
-	terrainCounts               []int32
-	terrainOffsets              []uintptr
-	terrainSplats               [splatLayers + 1]*terrainSplatProgram // OpenGL, by layer count
-	waterBackgroundFBO          uint32
-	waterBackgroundFor          uint32
-}
-
-func b2i(v bool) int32 {
-	if v {
-		return 1
-	}
-	return 0
+	coreEffectUploadBytes          int
+	uniformWorld                   M4
+	uniformView                    M4
+	uniformVP                      M4
+	worldUniformsValid             bool
+	effectPoseAtlas                vertexTexels
+	effectColorAtlas               vertexTexels
+	instanceBuffer                 uint32
+	instanceBytes                  uint64
+	instanceCount                  int
+	instanceData                   []float32
+	uInstanced                     int32
+	uClothBase                     int32
+	uInstanceColorOffset           int32
+	uEffectPoseOffset              int32
+	uTerrainLight                  int32
+	uTerrainLayerBit               int32
+	effectStream                   *Mesh
+	effectQueue                    effectQueue
+	effectPipeline                 effectPipeline
+	mapPipeline                    mapPipeline
+	packedMapProgram               packedMapShader
+	packedTranslucentMapProgram    packedMapShader
+	prog                           uint32
+	uWorld                         int32
+	uViewProj                      int32
+	uView                          int32
+	uLight                         int32
+	uAmb                           int32
+	uLit                           int32
+	uMode                          int32
+	uRef                           int32
+	uFogColor                      int32
+	uFogRange                      int32
+	uTile                          int32
+	uTint                          int32
+	uUVOff                         int32
+	uClipPlane                     int32
+	uWaterReflection               int32
+	uWaterViewport                 int32
+	uWaterNormals                  int32
+	uWaterTime                     int32
+	uWaterBelow                    int32
+	day                            dayUniforms
+	uRealistic, uWaterLight, uRain int32
+	terrainIndirect                uint32
+	terrainIndirectBytes           uint64
+	terrainCommands                []terrainCommand
+	terrainCounts                  []int32
+	terrainOffsets                 []uintptr
+	terrainSplats                  [splatLayers + 1]*terrainSplatProgram // OpenGL, by layer count
+	waterBackgroundFBO             uint32
+	waterBackgroundFor             uint32
 }

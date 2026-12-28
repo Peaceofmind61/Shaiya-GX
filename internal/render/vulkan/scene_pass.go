@@ -14,6 +14,7 @@ import (
 const sceneUniformBinding = 8
 const skinPaletteBinding = 9
 const clothPositionsBinding = 10
+const sunShadowBinding = 11
 const maxSkinBones = 256
 const paletteBytes = 64 * maxSkinBones
 const terrainBitsBinding = 15
@@ -30,6 +31,12 @@ type SceneUniforms struct {
 	WaterFlags                            [4]int32
 	ReflectionViewport                    [4]float32
 	Projector                             [16]float32
+	SunMatrix                             [16]float32
+	SunParams                             [4]float32
+	DayLight, DayLift                     [4]float32
+	Pushers                               [8][4]float32
+	Wind                                  [4]float32
+	Rain                                  [4]float32
 }
 
 type MeshBlend uint8
@@ -65,6 +72,7 @@ type MeshMaterial struct {
 }
 
 type sceneDraw struct {
+	markActor                        bool // write the ambient occlusion actor mark
 	indirectFirst, indirectCount     int
 	instanceFirst                    int
 	instanceCount                    uint32
@@ -87,6 +95,7 @@ type scenePipelineKey struct {
 	instanced      bool
 	mapBatch       bool
 	terrainOverlay bool
+	markActor      bool
 	water          bool
 }
 
@@ -95,7 +104,7 @@ func (d sceneDraw) pipelineKey() scenePipelineKey {
 	return scenePipelineKey{
 		samples: d.samples, raster: d.raster, skinned: d.skinned(),
 		instanced: d.instanceCount != 0 || batch, mapBatch: batch, terrainOverlay: d.terrainOverlay,
-		water: d.uniforms.MaterialFlags[0] == 6,
+		markActor: d.markActor, water: d.uniforms.MaterialFlags[0] == 6,
 	}
 }
 
@@ -135,6 +144,7 @@ type scenePass struct {
 	boundMaterials                      []sceneDescriptorMaterial
 	descriptorUniforms, descriptorCloth vk.Buffer
 	descriptorFallback                  *SpriteTexture
+	descriptorSun                       *SpriteTexture
 	uniforms                            allocation
 	indirect                            allocation
 	indirectBytes                       int
@@ -167,7 +177,7 @@ func (d *Device) newScenePass(t *offscreen, writeAlpha bool) (*scenePass, error)
 func (p *scenePass) init() (err error) {
 	d := p.device
 	const vertexAndFragment = vk.SHADER_STAGE_VERTEX_BIT | vk.SHADER_STAGE_FRAGMENT_BIT
-	bindings := make([]vk.DescriptorSetLayoutBinding, sceneTextureCount+3)
+	bindings := make([]vk.DescriptorSetLayoutBinding, sceneTextureCount+4)
 	for i := range sceneTextureCount {
 		bindings[i] = vk.DescriptorSetLayoutBinding{
 			Binding: sceneTextureBinding(i), DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -185,6 +195,10 @@ func (p *scenePass) init() (err error) {
 	bindings[sceneTextureCount+2] = vk.DescriptorSetLayoutBinding{
 		Binding: clothPositionsBinding, DescriptorType: vk.DESCRIPTOR_TYPE_STORAGE_BUFFER,
 		DescriptorCount: 1, StageFlags: vk.SHADER_STAGE_VERTEX_BIT,
+	}
+	bindings[sceneTextureCount+3] = vk.DescriptorSetLayoutBinding{
+		Binding: sunShadowBinding, DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+		DescriptorCount: 1, StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT,
 	}
 	p.setLayout, err = d.descriptorSetLayout(&d.layouts.set, bindings)
 	if err != nil {
@@ -332,7 +346,7 @@ func (p *scenePass) prepare(frame *Frame) error {
 	if err := p.allocateDescriptors(len(p.materials)); err != nil {
 		return err
 	}
-	p.writeDescriptors(frame.fallback)
+	p.writeDescriptors(frame.fallback, frame.sunShadow)
 	return nil
 }
 
@@ -559,7 +573,7 @@ func (p *scenePass) newPipeline(key scenePipelineKey) (vk.Pipeline, error) {
 		depth: vk.PipelineDepthStencilStateCreateInfo{
 			DepthTestEnable: state.DepthTest, DepthWriteEnable: state.DepthWrite, DepthCompareOp: depth,
 		},
-		blend:        []vk.PipelineColorBlendAttachmentState{sceneBlend(state, p.writeAlpha)},
+		blend:        []vk.PipelineColorBlendAttachmentState{sceneBlend(state, p.writeAlpha, key.markActor)},
 		colorFormats: []vk.Format{colorFormat}, depthFormat: p.target.depthFormat,
 		samples: key.samples, layout: layout,
 	})
@@ -572,7 +586,7 @@ func (p *scenePass) newPipeline(key scenePipelineKey) (vk.Pipeline, error) {
 	return pipeline, err
 }
 
-func sceneBlend(raster MeshRaster, writeAlpha bool) vk.PipelineColorBlendAttachmentState {
+func sceneBlend(raster MeshRaster, writeAlpha, actor bool) vk.PipelineColorBlendAttachmentState {
 	state := vk.PipelineColorBlendAttachmentState{
 		ColorWriteMask: vk.COLOR_COMPONENT_R_BIT | vk.COLOR_COMPONENT_G_BIT | vk.COLOR_COMPONENT_B_BIT,
 		BlendEnable:    raster.Blend != MeshOpaque,
@@ -587,8 +601,8 @@ func sceneBlend(raster MeshRaster, writeAlpha bool) vk.PipelineColorBlendAttachm
 	case MeshCustomBlend:
 		state.SrcColorBlendFactor, state.DstColorBlendFactor = raster.Source, raster.Destination
 		if !writeAlpha {
-			// The scene is opaque: its stored alpha must not affect how EFT
-			// materials blend with it.
+			// The scene is opaque. Its stored alpha marks actors for post-processing
+			// and must not affect how EFT materials blend with the scene.
 			state.SrcColorBlendFactor = opaqueDestinationBlend(raster.Source)
 			state.DstColorBlendFactor = opaqueDestinationBlend(raster.Destination)
 		}
@@ -596,6 +610,14 @@ func sceneBlend(raster MeshRaster, writeAlpha bool) vk.PipelineColorBlendAttachm
 	if writeAlpha {
 		state.ColorWriteMask |= vk.COLOR_COMPONENT_A_BIT
 		state.SrcAlphaBlendFactor, state.DstAlphaBlendFactor = state.SrcColorBlendFactor, state.DstColorBlendFactor
+	} else if actor && (raster.Blend == MeshOpaque || raster.Blend == MeshAlpha) {
+		// Alpha is otherwise unused: zero marks actors for ambient occlusion.
+		// Both alpha factors are zero; colour blends as before.
+		if raster.Blend == MeshOpaque {
+			state.BlendEnable = true
+			state.SrcColorBlendFactor, state.DstColorBlendFactor = vk.BLEND_FACTOR_ONE, vk.BLEND_FACTOR_ZERO
+		}
+		state.ColorWriteMask |= vk.COLOR_COMPONENT_A_BIT
 	}
 	return state
 }
@@ -673,7 +695,7 @@ func (p *scenePass) allocateDescriptors(count int) error {
 		pool, err := vk.CreateDescriptorPool(d.logical, &vk.DescriptorPoolCreateInfo{
 			MaxSets: uint32(capacity),
 			PPoolSizes: []vk.DescriptorPoolSize{
-				{Typ: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, DescriptorCount: uint32(capacity * sceneTextureCount)},
+				{Typ: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, DescriptorCount: uint32(capacity * (sceneTextureCount + 1))},
 				{Typ: vk.DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, DescriptorCount: uint32(capacity * 2)},
 				{Typ: vk.DESCRIPTOR_TYPE_STORAGE_BUFFER, DescriptorCount: uint32(capacity)},
 			},
@@ -706,11 +728,15 @@ func (p *scenePass) allocateDescriptors(count int) error {
 	return nil
 }
 
-func (p *scenePass) writeDescriptors(fallback *SpriteTexture) {
+func (p *scenePass) writeDescriptors(fallback, sun *SpriteTexture) {
+	if sun == nil {
+		sun = fallback // white decodes past the far plane: everything lit
+	}
 	// A scene pass belongs to one frame slot. Its GPU work has retired
 	// before prepare, so unchanged descriptor sets can be reused.
 	if p.descriptorUniforms != p.uniforms.buffer || p.descriptorCloth != p.clothPositions.buffer ||
-		p.descriptorFallback != fallback {
+		p.descriptorFallback != fallback || p.descriptorSun != sun {
+		p.descriptorSun = sun
 		clear(p.boundMaterials)
 		p.descriptorUniforms = p.uniforms.buffer
 		p.descriptorCloth = p.clothPositions.buffer
@@ -742,6 +768,10 @@ func (p *scenePass) writeDescriptors(fallback *SpriteTexture) {
 		}, vk.WriteDescriptorSet{
 			DstSet: p.sets[i], DstBinding: skinPaletteBinding, DescriptorType: vk.DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
 			PBufferInfo: palette,
+		})
+		writes = append(writes, vk.WriteDescriptorSet{
+			DstSet: p.sets[i], DstBinding: sunShadowBinding, DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+			PImageInfo: []vk.DescriptorImageInfo{{Sampler: p.samplers[0], ImageView: sun.image.view, ImageLayout: vk.IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}},
 		})
 		for slot, texture := range material.Textures {
 			view := fallback.image.view

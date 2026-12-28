@@ -47,7 +47,19 @@ uniform vec4 waterViewport;
 uniform int hasWaterNormals;
 uniform int waterBelow;
 uniform float waterTime;
+uniform mat4 waterLight; // Realistic Water: sky level, sun or moon
+uniform vec4 rainWater;
+uniform int waterRealistic;
+uniform mat4 skyPalette; // Better Skies: the painted sky's colours
+uniform vec4 dayLight;   // rgb light on the scenery, w: on
+uniform vec4 dayLift;    // rgb ambient fill, w: aurora colour phase
+// The scenery under the chosen time of day.
+vec3 daylight(vec3 c) {
+ return dayLight.w > 0.0 ? c*dayLight.rgb + dayLift.rgb*(1.0 - clamp(c, 0.0, 1.0)) : c;
+}
 #endif
+#include "painted_sky.glsl"
+#include "realistic_water.glsl"
 VARYING(0) in vec2 vUV;
 VARYING(1) in vec2 vUV2;
 VARYING(2) in float vDiffuse;
@@ -107,6 +119,10 @@ void main() {
   float threshold=(float(bayer[pixel.y*4+pixel.x])+0.5)/16.0;
   if (1.0-fade <= threshold) discard;
  }
+	if (mode == 14) {
+		frag = vec4(paintedSky(vEffectColor.xyz), 1.0);
+		return;
+	}
 	vec4 c;
 	if (mode == 7) {
 		#ifdef GX_SKIN_BATCH
@@ -120,6 +136,19 @@ void main() {
 		return;
 	} else if (mode == 8) {
 		c = texture(tex0, vUV) * vEffectColor * effectTint;
+	} else if (mode == 6 && waterRealistic != 0 && waterBelow == 0) {
+		// vUV2 is (x, -z); uvOffset carries the map size for the depth lookup.
+		vec2 spot = vec2(vUV2.x, -vUV2.y);
+		float side = float(textureSize(tex1, 0).x);
+		vec4 bed = textureLod(tex1, (spot/uvOffset.x*(side-1.0)+0.5)/side, 0.0);
+		float depth = bed.r*8.0;
+		vec2 screen = (gl_FragCoord.xy - waterViewport.xy) / max(waterViewport.zw, vec2(1.0));
+		c = realisticWater(spot, vEffectColor.xyz, depth, bed.gba, vUV2/tileSize, waterTime, screen, 1.0);
+		c.rgb = daylight(c.rgb);
+		if (fogRange.y > fogRange.x)
+			c.rgb = mix(fogColor, c.rgb, clamp((fogRange.y - vDepth) / (fogRange.y - fogRange.x), 0.0, 1.0));
+		frag = c;
+		return;
 	} else if (mode == 6) {
 		c = texture(tex0, vUV2 / tileSize) * tint;
 		if (hasWaterReflection != 0) {
@@ -207,6 +236,7 @@ void main() {
  if (mode == 9 || mode == 10) {
   c.a = mode == 9 ? tint.a : vEffectColor.a;
  }
+	if (mode == 0 || mode == 1 || mode == 4 || mode == 6 || mode == 9 || mode == 10) c.rgb = daylight(c.rgb);
 	if (fogRange.y > fogRange.x) {
 		float f = clamp((fogRange.y - vDepth) / (fogRange.y - fogRange.x), 0.0, 1.0);
 		c.rgb = mix(fogColor, c.rgb, f);

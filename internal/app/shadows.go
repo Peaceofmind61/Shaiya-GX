@@ -10,7 +10,7 @@ import (
 // Own Shadows: the local character always casts the projected silhouette.
 // Other actors are handled by drawOtherShadows (blob_shadows.go).
 func (a *App) selfShadowActor() *scene.Character {
-	if !a.clientSettings().Shadows || a.state.Self.Concealed {
+	if !a.clientSettings().Shadows || a.state.Self.Concealed || a.sunShadowsActive() {
 		return nil
 	}
 	v := a.wv
@@ -89,7 +89,7 @@ func (a *App) selfShadowPet() *scene.CreatureActor {
 // drawSelfPetShadow casts the own pet's silhouette in the main pass.
 func (a *App) drawSelfPetShadow() {
 	v, s := a.wv, a.scene3d
-	if v == nil || v.world == nil || !a.clientSettings().Shadows || s.ClipPlane != ([4]float32{}) || !v.world.HasShadowReceivers() {
+	if v == nil || v.world == nil || !a.clientSettings().Shadows || a.sunShadowsActive() || s.ClipPlane != ([4]float32{}) || !v.world.HasShadowReceivers() {
 		return
 	}
 	pet := a.selfShadowPet()

@@ -243,6 +243,9 @@ func (a *App) MouseButtonsSwapped() bool { return a.clientSettings().SwapMouse }
 
 func (a *App) clientSettings() ui.ClientSettings {
 	if a.gameMenu != nil {
+		if render.OpenGL() {
+			return a.gameMenu.Supported.Limit(a.gameMenu.Settings)
+		}
 		return a.gameMenu.Settings
 	}
 	return ui.DefaultClientSettings()

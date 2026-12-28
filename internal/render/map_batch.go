@@ -3,6 +3,7 @@ package render
 import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render/gl"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
+	"slices"
 )
 
 // Packed geometry budgets of one map batch.
@@ -73,6 +74,27 @@ func (b *MapBatch) AddTranslucent(mesh *Mesh, tex *Texture, lit bool, first, cou
 	b.add(mesh, tex, nil, -1, !lit, first, count)
 }
 
+// grassAlpha marks, for the map shader, a blended draw that bends out of the
+// way of walkers. No texel is ever that transparent.
+const grassAlpha = -2
+
+// WindFoliageMark added to a packed draw's alpha reference tells the map shader
+// the model is a tree whose crown may sway; the shader removes it again.
+const WindFoliageMark = 4
+
+// unmarkedAlpha removes the sway mark for paths whose shader does not read it.
+func unmarkedAlpha(a float32) float32 {
+	if a >= 3 {
+		return a - WindFoliageMark
+	}
+	return a
+}
+
+// AddGrass is AddTranslucent for grass.
+func (b *MapBatch) AddGrass(mesh *Mesh, tex *Texture, lit bool, first, count int) {
+	b.add(mesh, tex, nil, grassAlpha, !lit, first, count)
+}
+
 func (b *MapBatch) add(mesh *Mesh, tex, lightmap *Texture, alpha float32, unlit bool, first, count int) {
 	if mesh == nil || mesh.Count == 0 || count <= 0 {
 		return
@@ -98,9 +120,9 @@ func (b *MapBatch) Draw(s *Scene3D) {
 		return
 	}
 	mapMaterial := s.vulkanRaster.MapMaterial
-	s.vulkanRaster.MapMaterial = !s.Shadow
+	s.vulkanRaster.MapMaterial = !s.Silhouette()
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
-	if !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if !s.Silhouette() && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
 	} else {
 		b.drawSerial(s, b.draws)
@@ -126,7 +148,9 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 	s.BeginTranslucentWorldModels()
 	s.vulkanRaster.MapMaterial = true
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
-	if len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	// Grass bends only in the batched shader, so a lone patch takes it too.
+	grass := slices.ContainsFunc(b.draws, func(d mapDraw) bool { return d.alpha == grassAlpha })
+	if (len(b.draws) >= 2 || grass) && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
 	} else {
 		for _, d := range b.draws {
@@ -151,14 +175,14 @@ func (b *MapBatch) drawSerial(s *Scene3D, draws []mapDraw) {
 		if d.lightmap != nil {
 			s.drawLightmapped(d.mesh, d.tex, d.lightmap, true)
 		} else if d.count == 1 {
-			s.DrawVisibleWorldModel(d.mesh, d.tex, b.Transforms[b.visible[d.first]], d.alpha)
+			s.DrawVisibleWorldModel(d.mesh, d.tex, b.Transforms[b.visible[d.first]], unmarkedAlpha(d.alpha))
 		} else {
 			b.fallback = b.fallback[:0]
 			for _, id := range b.visible[d.first : d.first+d.count] {
 				b.fallback = append(b.fallback, b.Transforms[id])
 			}
 			s.SetInstances(b.fallback)
-			s.DrawWorldInstanced(d.mesh, d.tex, d.alpha)
+			s.DrawWorldInstanced(d.mesh, d.tex, unmarkedAlpha(d.alpha))
 		}
 	}
 }

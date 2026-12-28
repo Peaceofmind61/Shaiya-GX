@@ -1,11 +1,12 @@
 package app
 
 // The OpenGL 3.3 compatibility renderer: everything the application does
-// differently from Vulkan lives here.
+// differently from Vulkan lives here, including the GX Effects it supports.
 
 import (
 	"github.com/Spelunkern/Shaiya-GX/internal/clientlog"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"math"
 )
 
 type glState struct {
@@ -66,6 +67,10 @@ func (a *App) drawGL(w, h int) {
 		a.performance.meter.Begin()
 		defer a.performance.meter.End()
 	}
+	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
+	a.scene3d.RichTerrain = a.clientSettings().RichTerrain && mapView
+	a.scene3d.WaterLighting = render.M4{}
+	a.scene3d.RealisticWater = false // set again by the views that are maps
 	g.frameTarget.Capture(render.V3{}, func() { a.drawFrame(w, h) })
 	g.frameTarget.PresentBrightness(a.clientSettings().Brightness)
 }
@@ -139,6 +144,23 @@ func (a *App) beginSceneScale(w, h int) *render.ScaledTarget {
 	return g.scaledTarget
 }
 
+// applyGLEffects runs the screen-space GX Effects over the resolved scene.
+func (a *App) applyGLEffects() {
+	if a.gl.frameTarget == nil {
+		return
+	}
+	settings := a.clientSettings()
+	mapView := a.screen == screenWorld || a.screen == screenCharacters && !a.creating
+	if settings.AmbientOcclusion && glEffects.AmbientOcclusion && mapView {
+		fov := float32(math.Pi / 4)
+		if a.screen == screenWorld {
+			fov = nativeWorldFOV
+		}
+		a.scene3d.Post.SetOcclusion(.1, fov)
+	}
+	a.scene3d.Post.Apply(a.gl.frameTarget)
+}
+
 func (a *App) applySceneGlow() {
 	g := &a.gl
 	if !a.scene3d.ReverseDepth || g.glowFailed {
@@ -170,4 +192,5 @@ func (a *App) closeGL() {
 	}
 	g.msaaTarget.Delete()
 	g.scaledTarget.Delete()
+	a.scene3d.Post.Delete()
 }

@@ -30,8 +30,9 @@ type Sky struct {
 	Overcast *render.Texture
 	Clouds   [2]*render.Texture
 
-	cloudUV SkyCloudScroll
-	quad    *render.Mesh
+	clearBrightness, stormBrightness float32
+	cloudUV                          SkyCloudScroll
+	quad                             *render.Mesh
 }
 
 // visitTextures keeps sky ownership consistent across field trimming and
@@ -62,7 +63,7 @@ func LoadSky(a *Assets, w *world.WLD) *Sky {
 			s.Dome = a.newMesh(v, idx)
 		}
 	}
-	tex := func(name string) *render.Texture {
+	tex := func(name string, brightness *float32) *render.Texture {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			return nil
@@ -72,11 +73,17 @@ func LoadSky(a *Assets, w *world.WLD) *Sky {
 		if _, ok := a.Arc.Lookup(png); ok {
 			original = png
 		}
+		if brightness != nil {
+			if data, err := a.Arc.ReadFile(original); err == nil {
+				c := averageColor(data, [4]float32{1, 1, 1, 1})
+				*brightness = skyBrightness(render.V3{float32(c[0]), float32(c[1]), float32(c[2])}.Scale(1.0 / 255))
+			}
+		}
 		return a.Texture(original)
 	}
-	s.DomeTex = tex(w.Sky)
-	s.Overcast = tex("sky_001.bmp")
-	s.Clouds[0], s.Clouds[1] = tex(w.CloudA), tex(w.CloudB)
+	s.DomeTex = tex(w.Sky, &s.clearBrightness)
+	s.Overcast = tex("sky_001.bmp", &s.stormBrightness)
+	s.Clouds[0], s.Clouds[1] = tex(w.CloudA, nil), tex(w.CloudB, nil)
 	for _, c := range s.Clouds {
 		if c != nil {
 			c.SetWrap(true)
@@ -123,6 +130,33 @@ func (s *Sky) Draw(r *render.Scene3D, eye render.V3) {
 	s.DrawWeather(r, eye, 0)
 }
 
+func skyBrightness(color render.V3) float32 {
+	return color.Dot(render.V3{0.299, 0.587, 0.114})
+}
+
+// DrawPainted replaces the map's dome and cloud planes with a painted sky.
+func (s *Sky) DrawPainted(r *render.Scene3D, eye render.V3, palette render.M4) {
+	if s == nil || s.Dome == nil || s.DomeTex == nil {
+		return
+	}
+	r.BeginSky()
+	dome := render.Identity()
+	dome[12], dome[13], dome[14] = eye[0], eye[1], eye[2]
+	ambient := skyBrightness(render.V3{
+		0.7*palette[0] + 0.3*palette[4],
+		0.7*palette[1] + 0.3*palette[5],
+		0.7*palette[2] + 0.3*palette[6],
+	})
+	moon := palette[3]
+	r.WaterLighting = render.M4{
+		ambient, (1 - 0.76*moon) * (1 - 0.85*palette[7]), 1, 0,
+		palette[8], palette[9], palette[10], 0,
+		palette[12], palette[13], palette[14], 0,
+	}
+	r.DrawPaintedSky(s.Dome, s.DomeTex, dome, palette)
+	r.EndSky()
+}
+
 // DrawWeather crossfades the field dome into PS107's storm dome (0x539dd8)
 // and keeps the map's scrolling cloud layers visible.
 func (s *Sky) DrawWeather(r *render.Scene3D, eye render.V3, overcast float32) {
@@ -133,6 +167,17 @@ func (s *Sky) DrawWeather(r *render.Scene3D, eye render.V3, overcast float32) {
 	dome := render.Identity()
 	dome[12], dome[13], dome[14] = eye[0], eye[1], eye[2]
 	if s.Dome != nil && s.DomeTex != nil {
+		ambient := s.clearBrightness
+		weather := float32(0)
+		if s.Overcast != nil {
+			weather = overcast
+			ambient += (s.stormBrightness - ambient) * overcast
+		}
+		r.WaterLighting = render.M4{
+			ambient, min(1, ambient*2.7) * (1 - 0.85*weather), 1, 0,
+			1, 0.97, 0.87, 0,
+			0, 0.643, 0.766, 0,
+		}
 		r.DrawUnlit(s.Dome, s.DomeTex, dome, 1, [2]float32{})
 	}
 	if s.Dome != nil && s.Overcast != nil && overcast > 0 {

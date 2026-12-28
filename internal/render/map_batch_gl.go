@@ -485,7 +485,7 @@ func (b *MapBatch) prepareMode(bindless, materialAttribute, translucent bool) bo
 			light = ^uint64(0)
 		}
 		command := indexedDrawCommand{uint32(m.Count), uint32(draw.count), uint32(loc.index / int(m.indexBytes)), uint32(loc.vertex), uint32(draw.first)}
-		alpha := math.Float32bits(draw.alpha)
+		alpha := math.Float32bits(unmarkedAlpha(draw.alpha))
 		material := [5]uint32{uint32(diffuse), uint32(diffuse >> 32), uint32(light), uint32(light >> 32), alpha}
 		if materialAttribute {
 			material = [5]uint32{uint32(diffuse), uint32(light), alpha, command.baseInstance}

@@ -393,6 +393,9 @@ func (s *fieldStream) drawTerrain(r *render.Scene3D, clipCulling bool) int {
 		}
 	}
 	for _, batch := range s.visibleTerrain {
+		if r.SunCapturing() {
+			break
+		}
 		drawTerrainBatch(r, batch)
 	}
 
@@ -508,6 +511,7 @@ func (s *fieldStream) drawModelBatches(r *render.Scene3D) {
 	packed := &s.world.mapBatch
 	for _, batch := range s.modelBatches {
 		alpha := render.NativeWorldAlphaRef(batch.key.mani)
+		tree := strings.HasPrefix(batch.key.file, "entity/tree/")
 		for level, ids := range batch.placements {
 			worlds := batch.worlds[level]
 			count := len(ids) + len(worlds)
@@ -529,7 +533,12 @@ func (s *fieldStream) drawModelBatches(r *render.Scene3D) {
 				s.submittedTriangles += int(mesh.Count) / 3 * count
 				if len(ids) != 0 {
 					if count != 1 || !r.WorldMeshHidden(mesh, packed.Transforms[ids[0]]) {
-						packed.Add(mesh, p.Tex, nil, alpha, first, count)
+						partAlpha := alpha
+						// Only the Vulkan and packed GL 3.3 shaders read (and remove) the sway mark.
+						if tree && p.Tex != nil && !p.Tex.Opaque && (!render.OpenGL() || render.Core33()) {
+							partAlpha += render.WindFoliageMark // only the leaf cards sway, never the trunk
+						}
+						packed.Add(mesh, p.Tex, nil, partAlpha, first, count)
 					}
 				} else if count == 1 {
 					r.DrawWorldModel(mesh, p.Tex, worlds[0], alpha)

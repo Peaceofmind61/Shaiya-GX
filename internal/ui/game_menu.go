@@ -17,22 +17,23 @@ const (
 	MenuUser
 	MenuExtraKeys
 	MenuKeys
+	MenuEffects // the GX Effects page, for the custom graphics
 )
 
-// Main page buttons: one per subpage, then these two. Seven buttons keep the
-// native 32 px pitch, centred where the original eight stood.
+// Main page buttons: one per subpage, then these two, at the native 32 px
+// pitch of the original eight.
 const (
-	charactersButton  = 5
-	exitButton        = 6
-	mainButtonsY      = 93
-	charSelectButtons = 3
+	charactersButton  = 6
+	exitButton        = 7
+	mainButtonsY      = 77
+	charSelectButtons = 4
 )
 
-// The page each button opens, and its cell of option_main_button.png; the
-// retired Help button's cell is skipped.
+// The page each button opens, and its cell of option_main_button.png. GX
+// Effects takes the cell of the retired Help button.
 var (
-	mainPages = [charactersButton]MenuPage{MenuGraphics, MenuSound, MenuUser, MenuExtraKeys, MenuKeys}
-	mainCells = [exitButton + 1]int{0, 1, 2, 3, 4, 6, 7}
+	mainPages = [charactersButton]MenuPage{MenuGraphics, MenuEffects, MenuSound, MenuUser, MenuExtraKeys, MenuKeys}
+	mainCells = [exitButton + 1]int{0, 5, 1, 2, 3, 4, 6, 7}
 )
 
 const MenuNone, MenuClose, MenuCharacters, MenuExit, MenuChanged, MenuSave = 0, 1, 2, 3, 4, 5
@@ -46,7 +47,8 @@ type GameMenu struct {
 	Running                    platform.RendererPreference
 	RendererNotice             bool // the graphics API was changed; the game must restart
 	FixedFullscreen            bool // fullscreen keeps the desktop resolution
-	Compatibility              bool // OpenGL 3.3
+	Compatibility              bool // OpenGL 3.3: only the GX Effects in Supported are available
+	Supported                  EffectSupport
 	displayScroll              panelScroll
 	displayHover               int
 	displayOpen                bool
@@ -56,8 +58,8 @@ type GameMenu struct {
 	displayPopup               *PlayerMenu
 	Position                   WindowPosition
 	Page                       MenuPage
-	frames                     [6]*render.Texture
-	buttons                    [7]Button
+	frames                     [7]*render.Texture
+	buttons                    [8]Button
 	close, back                Button
 	ok, cancel, reset          Button
 	slider, check              *render.Texture
@@ -103,6 +105,17 @@ type ClientSettings struct {
 	Wings, OtherWings                      bool // draw equipped wings
 	Aura, OtherAuras                       bool // draw equipped auras
 	OtherShadows                           bool // Shadows is Own Shadows
+	DynamicShadows                         bool // sun shadow map; replaces both above outdoors
+	RealisticWater                         bool // depth-coloured water lit by the sun
+	WaterRefraction                        bool // Realistic Water copies the scene to bend its bed; off by default, the bed shows through the blend
+	Wind                                   bool // tree crowns, foliage and grass sway, faster in storms
+	BetterSkies                            bool // painted skies and light by time of day
+	BetterIllumination                     bool // sun rays under Better Skies
+	DungeonEnvironments                    bool // dark dungeons lit by their effects
+	VolumetricFog                          bool // low drifting fog
+	BetterWeather                          bool // shader rain and snow instead of the particles
+	RichTerrain                            bool // ground relief, variation and blending
+	AmbientOcclusion                       bool // contact shading of the 3D scene
 	AntiAliasing                           bool // MSAA 4x, the only GX antialiasing mode
 	VSync                                  bool
 	FPSCap                                 bool // limits the game to FPSCapLimit
@@ -144,7 +157,7 @@ func (c ClientSettings) Valid() bool {
 func NewGameMenu(t Textures) (*GameMenu, error) {
 	ld := &loader{t: t}
 	m := &GameMenu{Settings: DefaultClientSettings(), dragSlider: -1}
-	for i, name := range []string{"option_main", "option_graphic", "option_sound", "option_user", "option_plus_key", "option_key"} {
+	for i, name := range []string{"option_main", "option_graphic", "option_sound", "option_user", "option_plus_key", "option_key", "option_effects"} {
 		m.frames[i] = ld.get(name + ".png")
 	}
 	tex := ld.get("option_main_button.png")
@@ -180,6 +193,8 @@ func (m *GameMenu) Size() (int, int) {
 	switch m.Page {
 	case MenuGraphics:
 		return 308, 782 // the native width; the Display panel holds a third row
+	case MenuEffects:
+		return 256, 604
 	case MenuSound:
 		return 256, 418
 	case MenuUser, MenuKeys:
@@ -256,6 +271,8 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 	switch m.Page {
 	case MenuGraphics:
 		positions = [3][2]int{{149, 724}, {219, 724}, {21, 724}}
+	case MenuEffects:
+		positions = [3][2]int{{105, 548}, {175, 548}, {15, 548}}
 	case MenuSound:
 		positions = [3][2]int{{105, 362}, {175, 362}, {15, 362}}
 	case MenuUser, MenuKeys:
@@ -348,6 +365,17 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 	if m.reset.Update(in) {
 		defaults := DefaultSettingsFor(m.Compatibility)
 		switch m.Page {
+		case MenuEffects:
+			m.Settings.DynamicShadows = defaults.DynamicShadows
+			m.Settings.RealisticWater = defaults.RealisticWater
+			m.Settings.AmbientOcclusion = defaults.AmbientOcclusion
+			m.Settings.RichTerrain = defaults.RichTerrain
+			m.Settings.Wind = defaults.Wind
+			m.Settings.BetterWeather = defaults.BetterWeather
+			m.Settings.BetterSkies = defaults.BetterSkies
+			m.Settings.VolumetricFog = defaults.VolumetricFog
+			m.Settings.BetterIllumination = defaults.BetterIllumination
+			m.Settings.DungeonEnvironments = defaults.DungeonEnvironments
 		case MenuSound:
 			m.Settings.Music, m.Settings.Effects, m.Settings.Ambient = defaults.Music, defaults.Effects, defaults.Ambient
 			m.Settings.CharacterSound, m.Settings.RiskSensor = defaults.CharacterSound, defaults.RiskSensor
@@ -443,7 +471,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		if in.Pressed && over {
 			m.pressedCheck = c.value
 		}
-		if in.Clicked && over && c.value != nil && m.pressedCheck == c.value {
+		if in.Clicked && over && c.value != nil && m.pressedCheck == c.value && !m.unavailable(c.value) {
 			*c.value = !*c.value
 			changed = true
 		}
@@ -475,6 +503,9 @@ func (m *GameMenu) checkSelected(c menuCheck) bool {
 func (m *GameMenu) checks() []menuCheck {
 	s := &m.Settings
 	switch m.Page {
+	case MenuEffects:
+		// Rows of tools/patch_option_effects.py.
+		return []menuCheck{{33, 82, &s.DynamicShadows}, {33, 126, &s.RealisticWater}, {33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 302, &s.BetterSkies}, {33, 346, &s.VolumetricFog}, {33, 390, &s.BetterIllumination}, {33, 434, &s.DungeonEnvironments}, {33, 478, &s.Wind}}
 	case MenuSound:
 		return []menuCheck{{33, 284, &s.CharacterSound}, {33, 314, &s.RiskSensor}}
 	case MenuUser:
@@ -574,7 +605,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 		}
 	}
 	for _, c := range m.checks() {
-		if m.checkSelected(c) {
+		if m.checkSelected(c) && !m.unavailable(c.value) {
 			s.Draw(m.check, float32(x+c.x), float32(y+c.y), 16, 16, 0, 0, 1, 1, white)
 		}
 	}

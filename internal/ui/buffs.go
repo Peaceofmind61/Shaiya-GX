@@ -24,7 +24,6 @@ func (b *BuffLayout) Rect(w, h, count int) (x, y, width, height int) {
 	x, y = b.Position.Origin(w, h, anchorW, anchorH, max(0, min(w/2+128, w-anchorW)), 60)
 	return
 }
-
 // Anchor is the size the saved position refers to, whatever the effect count.
 func (b *BuffLayout) Anchor(w int) (width, height int) {
 	return max(32, max(1, min(BuffColumns, w/38))*38-6), 37

@@ -41,7 +41,7 @@ func (a *App) drawOtherShadows() {
 	frustum := render.ViewFrustum(s.View, s.VisibilityProjection())
 	// Under Dynamic Shadows other players keep only the cheap blob: casting
 	// them into the sun map would draw every player twice, which a crowd cannot afford.
-	a.drawBlobs(a.prepareOtherShadows(frustum, false))
+	a.drawBlobs(a.prepareOtherShadows(frustum, a.sunShadowsActive()))
 }
 
 func (a *App) prepareOtherShadows(frustum render.Frustum, playersOnly bool) []shadowCaster {

@@ -54,18 +54,26 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	s.FogColor, s.FogStart, s.FogEnd = w.FogColor, w.FogStart, w.FogEnd
 	// Select maps light (Phoenix account_ep5_render, X mirrored back to raw).
 	s.LightDir = render.V3{-0.513, -1, 0.858}
+	a.beginSelectSky(w, settings)
 	s.Begin()
 	w.Update(float32(a.frameDT))
 	actor := a.selectActor(w)
 	if actor != nil {
 		a.advanceSelectionActor(actor, w.Height)
 	}
-	w.Sky.Draw(s, eye)
+	sunlit := a.selectShadows(w, actor, settings)
+	if a.selection.painted {
+		w.Sky.DrawPainted(s, eye, a.selection.palette)
+	} else {
+		w.Sky.Draw(s, eye)
+	}
 	w.DrawOpaque(s)
 	s.HoldEffects() // until the grass is down
 	if actor != nil {
 		actor.Draw(a.skinner, s)
-		a.drawMenuShadow(actor, w)
+		if !sunlit {
+			a.drawMenuShadow(actor, w)
+		}
 		if !a.chars.Navigation.Face {
 			pos := selectActorPos
 			pos[1] = w.Height(pos[0], pos[2])
@@ -78,7 +86,9 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	w.DrawTranslucentVANI(s)
 	s.ReplayEffects(true)
 	w.DrawMenuMapEffects(s)
+	a.endSelectAtmosphere(w, eye, target, width, height, settings)
 	s.End()
+	s.ClearSun()
 }
 
 func (a *App) advanceSelectionCamera(eye, target render.V3) (render.V3, render.V3) {

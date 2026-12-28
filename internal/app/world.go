@@ -12,6 +12,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
@@ -44,6 +45,7 @@ type worldView struct {
 	localActions                [ui.TotalActionSlots]uint8 // zero means empty; otherwise panel index + 1
 	localActionDrag             subActionDrag
 	shadow                      *render.ShadowMap
+	sunShadow                   render.SunShadow
 	shadowAttempted             bool
 	reflectedShadow             *render.ShadowMap
 	reflectedShadowAttempted    bool
@@ -53,6 +55,13 @@ type worldView struct {
 	waterFailed                 bool
 	sunFlare                    sunFlare
 	weather                     weatherView
+	day                         dayView
+	grass                       grassBend
+	windClock                   float32
+	fog                         fogView
+	painted                     bool // this frame uses Better Skies
+	lamps                       []vulkan.NightLight
+	palette                     render.M4
 	mapView                     mapView
 	portrait                    *render.Texture
 	portraitAppearance          scene.Appearance
@@ -954,8 +963,25 @@ func (a *App) drawWorldView(w, h int) {
 	v.weather.update(a.weatherForView(), float32(a.frameDT), eye.Add(forward).Add(render.V3{0, 15, 0}))
 	fogStart, fogEnd := v.world.FogRange(settings.VisualDistance, distanceScale)
 	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, fogStart, fogEnd)
+	// Better Skies lights the whole outdoor map for the time of day.
+	s.DayLight, s.DayLift = [4]float32{}, [4]float32{}
+	v.painted = settings.BetterSkies && v.world.Sky != nil
+	s.NightGlow, s.Lights = 0, s.Lights[:0]
+	if v.painted {
+		sky := v.day.update(float32(a.frameDT))
+		weatherColor = sky.fog(v.weather.blend)
+		v.palette = sky.palette(v.weather.blend, v.day.seconds)
+		s.DayLight, s.DayLift = sky.lighting(v.day.seconds, v.weather.blend)
+		s.NightGlow = sky.lamps * nightLightIntensity
+	}
+	dungeon := settings.DungeonEnvironments && v.world.WLD != nil && v.world.WLD.Dungeon
+	s.DimDungeonGlow = dungeon
+	if dungeon {
+		v.painted = false // there is no hour of the day down here
+		weatherColor = a.darkenDungeon(weatherColor)
+	}
 	s.FogColor, s.FogStart, s.FogEnd = weatherColor, weatherNear, weatherFar
-	if v.weather.blend > 0 {
+	if v.weather.blend > 0 || v.painted || dungeon {
 		s.ClearBackground(weatherColor)
 	}
 	underwaterColor, underwater := v.world.UnderwaterFogAt(eye)
@@ -965,6 +991,9 @@ func (a *App) drawWorldView(w, h int) {
 		s.ClearBackground(underwaterColor)
 	}
 	s.LightDir = render.V3{-1, -1, -1}
+	if v.painted {
+		s.LightDir = v.day.current.sun.Norm().Scale(-1)
+	}
 	s.Begin()
 	v.world.Update(float32(a.frameDT))
 	a.vehicle.effectBudget = 2
@@ -1011,6 +1040,24 @@ func (a *App) drawWorldView(w, h int) {
 		v.shadow.Delete()
 		v.shadow, v.shadowAttempted = nil, false
 	}
+	// Wind: outdoors only, faster and stronger as the weather turns.
+	s.Wind = [4]float32{}
+	if settings.Wind && v.world.Sky != nil && !a.editorPreview {
+		storm := float32(0) // only rain brings gales; snow falls on a steady breeze
+		if v.weather.kind == proto.WeatherRain {
+			storm = min(max(v.weather.blend, 0), 1)
+		}
+		v.windClock += float32(a.frameDT) * (1 + 1.8*storm)
+		if v.windClock > 3600 {
+			v.windClock -= 3600
+		}
+		s.Wind = [4]float32{1 + 1.2*storm, v.windClock, .8, .6}
+	}
+	// Rain on the water: Better Weather's rain strikes it with rings and chop.
+	s.Rain = [4]float32{}
+	if settings.BetterWeather && v.weather.settledKind == proto.WeatherRain && !underwater {
+		s.Rain = [4]float32{v.weather.blend, v.weather.seconds, 0, 0}
+	}
 	if !settings.OtherShadows {
 		v.blobs.mesh.Delete()
 		v.blobs = blobShadows{}
@@ -1036,6 +1083,11 @@ func (a *App) drawWorldView(w, h int) {
 				log.Printf("water reflection: %v", err)
 			}
 		}
+	}
+	if !settings.DynamicShadows {
+		v.sunShadow.Delete()
+	} else if a.sunShadowsActive() && !underwater {
+		a.captureSunShadows()
 	}
 	beforeReflection := render.DrawCalls()
 	v.draws.ReflectedTerrain = 0
@@ -1121,13 +1173,27 @@ func (a *App) drawWorldView(w, h int) {
 	// The blended grass writes over effects drawn before it, which keep no
 	// depth, so they are held back until it is down.
 	s.HoldEffects()
+	s.Pushers = [render.GrassPushers][4]float32{}
+	if v.world.WLD == nil || !v.world.WLD.Dungeon { // dungeon "grass" is webs and stains
+		s.Pushers = v.grass.pushers(v, float32(a.frameDT))
+	}
 	a.drawWorldContents(eye, underwater)
 	var emerged [4]float32
 	if surfaceVisible && !underwater {
 		emerged = v.world.DrawSubmergedVANI(s)
 	}
 	if s.WaterReflection != nil && !s.WaterBelow && v.world.HasWaterNormals() {
-		s.CaptureWaterBackgroundRegion(reflectionRegion)
+		// Refraction has a shorter displacement than reflection and can use
+		// the same conservative region, including its filtering border.
+		if settings.RealisticWater {
+			reflectionRegion = reflectionRegion.Expand(.008, .008)
+		}
+		if settings.RealisticWater && !settings.WaterRefraction {
+			// No copy of the scene: the shader lets the bed show through the blend.
+			s.ReleaseWaterBackground()
+		} else {
+			s.CaptureWaterBackgroundRegion(reflectionRegion)
+		}
 	}
 	// With the surface seen from above, what is under it goes first, so the
 	// water covers it; the rest follows the grass.
@@ -1139,7 +1205,11 @@ func (a *App) drawWorldView(w, h int) {
 	}
 	// Water Surface Effect controls reflection/refraction, not water visibility.
 	if surfaceVisible {
+		s.RealisticWater = settings.RealisticWater
+		// Water takes ripples from the shader's curtains but no snow or wetness.
+		s.BeginActor()
 		v.world.DrawVisibleWater(s)
+		s.EndActor()
 	}
 	beforeVANI := render.DrawCalls()
 	s.ClipPlane = emerged
@@ -1163,13 +1233,56 @@ func (a *App) drawWorldView(w, h int) {
 	if a.editorPreview {
 		a.drawHiddenBoxes()
 	}
-	if !underwater {
+	if !underwater && !settings.BetterWeather {
 		v.weather.draw(s, a.assets, eye)
+	}
+	if !underwater && (settings.BetterWeather || settings.VolumetricFog && v.world.Sky != nil) {
+		var w vulkan.Weather
+		if settings.BetterWeather {
+			w = v.weather.shader(s.View, eye, weatherFar, far)
+		}
+		if settings.VolumetricFog && v.world.Sky != nil {
+			v.fog.apply(&w, s.View, eye, target, weatherFar, far, float32(a.frameDT))
+			w.Haze = weatherColor
+			if v.painted {
+				w.Sun = v.day.current.sun.Norm()
+			}
+		}
+		s.SetWeather(w)
+	}
+	if settings.DynamicShadows && !underwater {
+		s.SetShadowCamera(cameraWeather(s.View, eye, weatherFar, far))
+	}
+	if dungeon {
+		a.addTorchLight()
+	}
+	if !underwater && s.NightGlow > 0.01 {
+		reach := float32(1)
+		if v.painted {
+			reach = v.day.current.lightReach()
+		}
+		v.lamps = render.PickNightLights(v.lamps, s.Lights, eye, render.ViewFrustum(s.View, s.VisibilityProjection()), s.NightGlow, reach)
+		if dungeon {
+			for i := range v.lamps {
+				v.lamps[i].Radius *= dungeonReach
+			}
+		}
+		s.SetNightLights(vulkan.NightLights{
+			Right: [3]float32{s.View[0], s.View[4], s.View[8]}, Up: [3]float32{s.View[1], s.View[5], s.View[9]},
+			Forward: [3]float32{s.View[2], s.View[6], s.View[10]}, Eye: eye,
+			TanHalfY: float32(math.Tan(float64(nativeWorldFOV) / 2)), Near: .1, Far: far, Lights: v.lamps,
+		})
+	}
+	s.NightGlow, s.Lights = 0, s.Lights[:0]
+	if !underwater && v.painted && settings.BetterIllumination {
+		s.SetSunRays(v.day.current.sunRays(s.View, w, h, nativeWorldFOV, v.weather.blend))
 	}
 	s.WaterReflection = nil
 	s.WaterBelow = false
 	s.SetTerrainHalo(nil, render.V3{})
+	s.DayLight, s.DayLift = [4]float32{}, [4]float32{}
 	s.End()
+	s.ClearSun()
 	v.sunFlare.update(v.world, eye, s.View, s.SkyProj, far, float32(a.frameDT), v.world.Sky != nil)
 	a.drawCollisionView()
 	if a.editorPreview {
@@ -1187,7 +1300,11 @@ func (a *App) drawSky(eye render.V3) {
 	if v.world.Sky == nil {
 		return
 	}
-	v.world.Sky.DrawWeather(s, eye, v.weather.blend)
+	if v.painted {
+		v.world.Sky.DrawPainted(s, eye, v.palette)
+	} else {
+		v.world.Sky.DrawWeather(s, eye, v.weather.blend)
+	}
 }
 
 func (a *App) drawWorldContents(eye render.V3, underwater bool) {
@@ -1498,6 +1615,7 @@ func (a *App) releaseWorld() {
 		a.wv.remoteAssets.Close()
 		a.wv.crowdBatch.Delete()
 		a.wv.shadow.Delete()
+		a.wv.sunShadow.Delete()
 		a.wv.blobs.mesh.Delete()
 		a.wv.releaseWaterReflection(a.scene3d)
 		if a.scene3d != nil {

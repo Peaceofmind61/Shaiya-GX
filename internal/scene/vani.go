@@ -385,7 +385,11 @@ func (w *World) submitBlendedVANI(s *render.Scene3D) {
 			}
 			for p := range model.Parts {
 				part := &model.Parts[p]
-				batch.AddTranslucent(part.meshAtLOD(first.lod), part.Tex, true, firstPlacement+i, runLen)
+				if first.model.grass {
+					batch.AddGrass(part.meshAtLOD(first.lod), part.Tex, true, firstPlacement+i, runLen)
+				} else {
+					batch.AddTranslucent(part.meshAtLOD(first.lod), part.Tex, true, firstPlacement+i, runLen)
+				}
 			}
 			i += runLen
 			continue

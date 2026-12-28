@@ -7,6 +7,8 @@ import (
 
 // Scene3D holds the per-frame camera and draw state.
 type Scene3D struct {
+	// Post holds the screen-space GX Effects of the OpenGL renderer.
+	Post              PostEffects
 	LimitCrowdUploads bool
 
 	HideMapEffects       bool
@@ -20,6 +22,9 @@ type Scene3D struct {
 	HideWeaponEffects    bool
 	held                 heldEffects
 	// NightGlow is how strongly effects light their surroundings; zero is off.
+	DimDungeonGlow      bool // Dungeon Environments is dimming this map
+	NightGlow           float32
+	Lights              []vulkan.NightLight
 	ReverseDepth        bool
 	cameraView          M4
 	cameraEye           V3
@@ -31,18 +36,32 @@ type Scene3D struct {
 	View, Proj, SkyProj M4
 	LightDir            V3
 	// Realistic Water: depth of the water per terrain sample over the map span.
+	RealisticWater bool
+	Pushers        [GrassPushers][4]float32 // what bends the grass
+	Wind           [4]float32               // strength, clock and direction of the wind; zero strength is calm
+	Rain           [4]float32               // amount of rain striking the water and its clock; zero is dry
 
-	Ambient          float32
-	CharacterAmbient float32 // optional UI preview fill; zero keeps native character lighting
-	FogColor         V3
-	FogStart, FogEnd float32
-	ClipPlane        [4]float32 // world-space half-plane; zero disables clipping
-	CullProjection   M4         // optional cropped reflection frustum
-	WaterReflection  *WaterTarget
-	WaterNormals     [2]*Texture
-	WaterTime        float32
-	WaterBelow       bool
-	waterBackground  *Texture
+	DayLight, DayLift [4]float32 // Better Skies; zero leaves the art as it is
+	RichTerrain       bool       // relief, variation and cleaner blends on the ground
+	WaterDepth        *Texture
+	WaterSpan         float32
+	SunMatrix         M4
+	SunStrength       float32
+	sunCapture        bool
+	actorDepth        int
+	sunBias           float32
+	Ambient           float32
+	CharacterAmbient  float32 // optional UI preview fill; zero keeps native character lighting
+	FogColor          V3
+	FogStart, FogEnd  float32
+	ClipPlane         [4]float32 // world-space half-plane; zero disables clipping
+	CullProjection    M4         // optional cropped reflection frustum
+	WaterReflection   *WaterTarget
+	WaterNormals      [2]*Texture
+	WaterTime         float32
+	WaterLighting     M4 // Ambient brightness and sun or moon for the water draw.
+	WaterBelow        bool
+	waterBackground   *Texture
 	sceneGL
 	sceneVulkan
 }
@@ -57,6 +76,36 @@ func (s *Scene3D) Begin() {
 	s.projection = s.depthProjection(s.Proj)
 
 	s.vulkanRaster = vulkan.MeshRaster{DepthTest: true, DepthWrite: true, ReverseZ: s.ReverseDepth && !s.Shadow}
+}
+
+// GrassPushers is how many walkers can bend grass at once.
+const GrassPushers = 8
+
+// SetWeather forwards the frame's rain or snow.
+func (s *Scene3D) SetWeather(w vulkan.Weather) {
+	if s.vulkanFrame != nil {
+		s.vulkanFrame.SetWeather(w)
+	} else if gl.Active() {
+		s.Post.weather, s.Post.hasWeath = w, w.Kind > 0 || w.Fog > 0
+	}
+}
+
+// SetNightLights forwards the frame's effect lights.
+func (s *Scene3D) SetNightLights(l vulkan.NightLights) {
+	if s.vulkanFrame != nil {
+		s.vulkanFrame.SetNightLights(l)
+	} else if gl.Active() {
+		s.Post.lights = l
+	}
+}
+
+// SetSunRays forwards the frame's light shafts.
+func (s *Scene3D) SetSunRays(r vulkan.SunRays) {
+	if s.vulkanFrame != nil {
+		s.vulkanFrame.SetSunRays(r)
+	} else if gl.Active() {
+		s.Post.rays = r
+	}
 }
 
 // End restores the 2D state.
@@ -90,6 +139,19 @@ func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float
 
 	style := vulkanSceneStyle{mode: 6, tile: tileSize, tint: tint, blend: vulkan.MeshAlpha, noDepthWrite: true}
 	style.textures[0] = t
+	// Realistic Water needs depth, normals and time even without a reflection.
+	if s.WaterDepth != nil {
+		style.textures[1], style.uv = s.WaterDepth, [2]float32{s.WaterSpan, 0}
+		style.textures[5], style.textures[6], style.waterTime = s.WaterNormals[0], s.WaterNormals[1], s.WaterTime
+		style.realisticWater = true
+		style.projector = s.WaterLighting
+		if style.projector[2] == 0 {
+			style.projector = M4{1, 1, 1, 0, 1, .97, .87, 0, 0, .643, .766, 0}
+		} else {
+			level := min(max((style.projector[0]-.06)/.37, 0), 1)
+			style.projector[0] = level * level * (3 - 2*level)
+		}
+	}
 	if target := s.WaterReflection; target != nil && target.nativeTexture != nil {
 		style.textures[3], style.waterFlags[0] = target.nativeTexture, 1
 		w, h := s.vulkanFrame.Size()
@@ -205,6 +267,17 @@ func (s *Scene3D) EndSky() {
 	s.projection = s.depthProjection(s.Proj)
 
 	s.vulkanRaster.DepthTest, s.vulkanRaster.DepthWrite = true, true
+}
+
+// DrawPaintedSky draws the sky dome from a palette instead of its texture.
+func (s *Scene3D) DrawPaintedSky(m *Mesh, t *Texture, world, palette M4) {
+	if gl.Active() {
+		s.drawPaintedSkyGL(m, world, palette)
+		return
+	}
+	style := vulkanSceneStyle{mode: 14, projector: palette}
+	style.textures[0] = t
+	s.queueVulkan(m, world, style)
 }
 
 // DrawUnlit draws texture * (1,1,1,alpha) with alpha blending.

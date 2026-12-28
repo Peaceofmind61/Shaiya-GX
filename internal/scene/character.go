@@ -1263,6 +1263,8 @@ func (c *Character) drawWithShadowSkin(k *render.Skinner, s *render.Scene3D, tar
 	if !visible {
 		return
 	}
+	s.BeginActor()
+	defer s.EndActor()
 	if target == nil || !scratch.draw(target, c, k, s) {
 		c.drawSkin(k, s)
 	}

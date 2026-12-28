@@ -85,7 +85,7 @@ func (b *CharacterBatch) DrawNPCs(k *render.Skinner, s *render.Scene3D, actors [
 
 func (b *CharacterBatch) draw(k *render.Skinner, s *render.Scene3D, actors []*Character, minimum int) {
 	b.Stats = CrowdDrawStats{}
-	if len(actors) < minimum || s.Shadow || !k.CrowdInstancing() {
+	if len(actors) < minimum || s.Silhouette() || !k.CrowdInstancing() {
 		before := render.DrawCalls()
 		for _, c := range actors {
 			c.Draw(k, s)
@@ -334,6 +334,7 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	if ambient <= 0 {
 		ambient = .8
 	}
+	s.BeginActor()
 	before := render.DrawCalls()
 	packed, written := k.DrawCrowdIndirect(s, &b.skin, b.groups, b.instances, &b.palettes, ambient)
 	if !packed {
@@ -373,14 +374,17 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	}
 	b.equipment.Draw(s)
 	b.Stats.Rigid += render.DrawCalls() - before
+	s.EndActor()
 	if len(b.weaponFX) > 0 {
 		// Opaque depths are complete. Keep the original actor/attachment/layer
 		// order among effects, with depth writes disabled throughout their pass.
 		before = render.DrawCalls()
 		for _, job := range b.weaponFX {
 			if enchant := job.attachment.enchant; enchant != nil && !job.attachment.hideEnchant {
+				addEnchantLight(s, enchant)
 			}
 			if glow := job.attachment.glow; glow != nil && !job.attachment.hideGlow {
+				addGlowLight(s, glow, job.world)
 			}
 		}
 		jobs := slices.Clone(b.weaponFX)
