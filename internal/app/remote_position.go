@@ -198,11 +198,7 @@ func (a *App) visualEntityPosition(e *game.Entity) render.V3 {
 	if a.wv != nil {
 		if e.Kind == game.KindUser {
 			if actor := a.wv.actors[e.ID]; actor != nil && actor.entity == e && actor.position.initialized {
-				pos := actor.position.pos
-				if actor.botFloorKnown && actor.botFloorXZ == [2]float32{pos[0], pos[2]} {
-					pos[1] = actor.botFloorY
-				}
-				return pos
+				return actor.position.pos
 			}
 		} else if e.Kind == game.KindMob {
 			if actor := a.wv.mobs[e.ID]; actor != nil && actor.entity == e && actor.position.initialized {

@@ -1141,7 +1141,6 @@ func (s *Session) handleMapLoaded() {
 	s.updateWeather(time.Now(), true)
 	// CZone::EnterUser + SendCellInfoView: the 5x5 cells around the user.
 	s.placeView()
-	sendInitialBots(s.player)
 	if s.gmMapLanding.at.ID == 0 {
 		s.sendPlayerFeedback(proto.PlayerSpawnFeedback)
 	}

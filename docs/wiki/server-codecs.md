@@ -181,18 +181,6 @@ func DecodeBlessingSnapshot(p []byte) (BlessingSnapshot, error) {
 
 </details>
 
-## bots
-
-[internal/proto/bots.go](../../internal/proto/bots.go#L1)
-
-<details><summary>Types and codecs</summary>
-
-```go
-func IsBotID(id uint32) bool { return id > BotIDBase && id < BotIDBase+0x10000000 }
-```
-
-</details>
-
 ## buffs
 
 [internal/proto/buffs.go](../../internal/proto/buffs.go#L1)

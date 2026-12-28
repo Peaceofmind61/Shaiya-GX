@@ -89,7 +89,6 @@ func StartSweeps(ctx context.Context, log *logx.Logger, onFatal ...context.Cance
 	engine := scheduler.New(started, jobs)
 	go func() {
 		defer close(r.done)
-		defer func() { worldBots.Lock(); defer worldBots.Unlock(); clearWorldBots() }()
 		var workers sync.WaitGroup
 		workers.Go(func() {
 			ticker := time.NewTicker(10 * time.Second)
@@ -104,10 +103,6 @@ func StartSweeps(ctx context.Context, log *logx.Logger, onFatal ...context.Cance
 				case <-ticker.C:
 				}
 			}
-		})
-		workers.Go(func() {
-			botScheduler := scheduler.New(started, []scheduler.Job{{Name: "bots", Interval: botTick, Run: tickWorldBots}})
-			botScheduler.Run(ctx)
 		})
 		workers.Go(func() {
 			ticker := time.NewTicker(time.Minute)

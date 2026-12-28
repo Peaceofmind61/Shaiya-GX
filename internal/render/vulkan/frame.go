@@ -297,7 +297,7 @@ func (f *Frame) SetDepthClear(depth float32) {
 	f.depth = depth
 }
 
-// AdmitEffectUpload limits first-use geometry allocations during a bot burst.
+// AdmitEffectUpload limits first-use geometry allocations during a crowd burst.
 // Existing geometry is drawn as usual, and new effects can use streamed vertices.
 func (f *Frame) AdmitEffectUpload() bool {
 	if f.effectUploads >= 2 {

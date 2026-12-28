@@ -62,7 +62,7 @@ func (a *App) showCombatNumberAmount(target, amount uint32, critical, missed boo
 	a.emitCombatNumberAt(point, amount, critical, missed, kind)
 }
 
-// combatNumberLimit bounds the live numbers; it holds a 1000-bot battle's
+// combatNumberLimit bounds the live numbers; it holds a large battle's
 // one-second window.
 const combatNumberLimit = 1024
 

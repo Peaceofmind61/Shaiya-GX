@@ -151,8 +151,6 @@ func (s *Session) handleGMCommand(text string) bool {
 	}
 	var err error
 	switch command {
-	case "/bots":
-		err = s.gmBots(args)
 	case "/mera":
 		err = s.gmEraseMobs(args)
 	case "/nera":

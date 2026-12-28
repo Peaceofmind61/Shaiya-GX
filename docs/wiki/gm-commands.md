@@ -85,24 +85,6 @@ change of `/char` or `/attack` within 750 ms of the previous one is refused.
 All command responses, usage hints and validation messages are in English and
 use green system-chat style 4 (`#33FF33`), including refusals.
 
-## PvP stress-test bots
-
-On GX World configured to listen on loopback, `/bots 1` through `/bots 1000`
-replaces the current group with the requested number of bots around the GM.
-The count is split between Light and Fury, with at most one extra Light bot
-for an odd count. Opposing bots deploy in nearby pairs, keep a short distance
-in melee and stay within five world units of their spawn point when chasing.
-Allies can heal one another. Bots wear matching five-piece armor sets for
-their faction and class. Their class-appropriate weapons carry a +10 enchant,
-so the normal weapon effects can be measured in a crowd. Bots also use skills
-for their class and revive near their original position.
-
-Nearby players receive normal World updates. Large groups appear in batches over several ticks. Combat targets
-are limited to bots, and the bots have no accounts or persistent characters.
-Their requests use encrypted World frames over local TCP connections and a
-dedicated server-side simulation. `/bots off` or the issuing GM disconnecting
-removes the group. Use open terrain for large groups.
-
 ## Extended camera zoom
 
 `/camlimit` lets a GM or tester zoom out to 100 world units using the mouse wheel or the
