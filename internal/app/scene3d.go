@@ -60,15 +60,12 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	if actor != nil {
 		a.advanceSelectionActor(actor, w.Height)
 	}
-	sunlit := a.selectShadows(w, actor, settings)
 	w.Sky.Draw(s, eye)
 	w.DrawOpaque(s)
 	s.HoldEffects() // until the grass is down
 	if actor != nil {
 		actor.Draw(a.skinner, s)
-		if !sunlit {
-			a.drawMenuShadow(actor, w)
-		}
+		a.drawMenuShadow(actor, w)
 		if !a.chars.Navigation.Face {
 			pos := selectActorPos
 			pos[1] = w.Height(pos[0], pos[2])
@@ -83,7 +80,6 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	w.DrawMenuMapEffects(s)
 	a.endSelectAtmosphere(w, eye, target, width, height, settings)
 	s.End()
-	s.ClearSun()
 }
 
 func (a *App) advanceSelectionCamera(eye, target render.V3) (render.V3, render.V3) {

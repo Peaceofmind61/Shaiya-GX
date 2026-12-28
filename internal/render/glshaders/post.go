@@ -30,6 +30,3 @@ var AmbientOcclusionFragment string
 
 //go:embed weather.frag
 var WeatherFragment string
-
-//go:embed sun_shadow.frag
-var SunShadowFragment string

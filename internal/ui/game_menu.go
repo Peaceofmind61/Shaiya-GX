@@ -105,7 +105,6 @@ type ClientSettings struct {
 	Wings, OtherWings                      bool // draw equipped wings
 	Aura, OtherAuras                       bool // draw equipped auras
 	OtherShadows                           bool // Shadows is Own Shadows
-	DynamicShadows                         bool // sun shadow map; replaces both above outdoors
 	VolumetricFog                          bool // low drifting fog
 	BetterWeather                          bool // shader rain and snow instead of the particles
 	RichTerrain                            bool // ground relief, variation and blending
@@ -360,7 +359,6 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		defaults := DefaultSettingsFor(m.Compatibility)
 		switch m.Page {
 		case MenuEffects:
-			m.Settings.DynamicShadows = defaults.DynamicShadows
 			m.Settings.AmbientOcclusion = defaults.AmbientOcclusion
 			m.Settings.RichTerrain = defaults.RichTerrain
 			m.Settings.BetterWeather = defaults.BetterWeather
@@ -494,7 +492,7 @@ func (m *GameMenu) checks() []menuCheck {
 	switch m.Page {
 	case MenuEffects:
 		// Rows of tools/patch_option_effects.py.
-		return []menuCheck{{33, 82, &s.DynamicShadows}, {33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 346, &s.VolumetricFog}}
+		return []menuCheck{{33, 170, &s.AmbientOcclusion}, {33, 214, &s.RichTerrain}, {33, 258, &s.BetterWeather}, {33, 346, &s.VolumetricFog}}
 	case MenuSound:
 		return []menuCheck{{33, 284, &s.CharacterSound}, {33, 314, &s.RiskSensor}}
 	case MenuUser:

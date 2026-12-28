@@ -182,14 +182,7 @@ type PostEffects struct {
 	hasWeath  bool
 	occlusion bool
 
-	// Dynamic Shadows
-	sunDepth     uint32
-	sunMatrix    M4
-	toSun        V3
-	sunBias      float32
-	sunStrength  float32
-	shadowCamera vulkan.Weather
-	near, tan    float32
+	near, tan float32
 }
 
 func (e *PostEffects) SetOcclusion(near, fovY float32) {
@@ -217,12 +210,10 @@ func (e *PostEffects) Delete() {
 // the requests. It leaves the target bound and the GL state it found.
 func (e *PostEffects) Apply(t *WaterTarget) {
 	weather, occlusion := e.hasWeath, e.occlusion
-	shadows := e.sunStrength > 0 && e.sunDepth != 0 && e.shadowCamera.Far > 0
 	defer func() {
-		e.sunStrength, e.shadowCamera = 0, vulkan.Weather{}
 		e.hasWeath, e.weather, e.occlusion = false, vulkan.Weather{}, false
 	}()
-	if t == nil || e.g.failed || !(weather || occlusion || shadows) {
+	if t == nil || e.g.failed || !(weather || occlusion) {
 		return
 	}
 	g := &e.g
@@ -252,9 +243,6 @@ func (e *PostEffects) Apply(t *WaterTarget) {
 	gl.BindVertexArray(g.vao)
 	w, h := t.width, t.height
 
-	if shadows {
-		e.shadowPass(t, w, h)
-	}
 	if weather {
 		e.weatherPass(t, w, h)
 	}

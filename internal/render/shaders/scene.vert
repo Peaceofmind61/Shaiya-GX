@@ -52,7 +52,6 @@ layout(location=7) flat out float vEquipmentAlpha;
 #if defined(GX_EFFECT_BATCH) || defined(GX_CLOTH_BATCH) || defined(GX_EQUIPMENT_BATCH)
 layout(location=8) flat out uint vEffectTexture;
 #endif
-layout(location=9) out vec4 vSun;
 void main() {
 #ifdef GX_EQUIPMENT_BATCH
  vEffectTexture = instanceTexture & 15u;
@@ -98,7 +97,6 @@ void main() {
 	gl_ClipDistance[0] = dot(wm * local, clipPlane);
 #endif
 	vDepth = (mv * local).z;
-	vSun = gx.sunMatrix * (wm * local);
 	vec3 n = (wm * vec4(nrm, 0.0)).xyz;
 	n *= inversesqrt(max(dot(n, n), 1e-12));
 	vDiffuse = (lit & 1) != 0 ? clamp(ambient + max(0.0, dot(n, -normalize(lightDir))), 0.0, 1.0) : 1.0;

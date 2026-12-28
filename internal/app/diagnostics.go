@@ -8,7 +8,7 @@ type DiagnosticState struct {
 	Phase                                   string
 	Map                                     uint16
 	Loading                                 bool
-	Shadows, DynamicShadows, Water          bool
+	Shadows, Water                          bool
 	SkillEffects, MapEffects, BetterWeather bool
 	VolumetricFog, RichTerrain              bool
 	AmbientOcclusion, AntiAliasing, VSync   bool
@@ -32,7 +32,7 @@ func (a *App) Diagnostics() DiagnosticState {
 	}
 	d.Loading = a.loading.active
 	s := a.clientSettings()
-	d.Shadows, d.DynamicShadows, d.Water = s.Shadows, s.DynamicShadows, s.Water
+	d.Shadows, d.Water = s.Shadows, s.Water
 	d.SkillEffects, d.MapEffects = s.SkillEffects, s.MapEffects
 	d.BetterWeather = s.BetterWeather
 	d.VolumetricFog, d.RichTerrain = s.VolumetricFog, s.RichTerrain

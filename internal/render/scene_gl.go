@@ -105,9 +105,6 @@ func (s *Scene3D) EndGL() {
 }
 
 func (s *Scene3D) DrawSolidGL(m *Mesh, tint [4]float32) {
-	if s.sunCapture { // the sun depth holds solid casters only
-		return
-	}
 	id := Identity()
 
 	s.setWorld(id)
@@ -120,9 +117,6 @@ func (s *Scene3D) DrawSolidGL(m *Mesh, tint [4]float32) {
 }
 
 func (s *Scene3D) DrawWaterGL(m *Mesh, t *Texture, tileSize float32, tint [4]float32) {
-	if s.sunCapture { // the sun depth holds solid casters only
-		return
-	}
 	id := Identity()
 
 	s.setWorld(id)
@@ -269,9 +263,6 @@ func (s *Scene3D) EndSkyGL() {
 }
 
 func (s *Scene3D) DrawUnlitTintGL(m *Mesh, t *Texture, world M4, tint [4]float32, uvOff [2]float32) {
-	if s.sunCapture { // the sun depth holds solid casters only
-		return
-	}
 
 	s.setWorld(world)
 	gl.Uniform1i(s.uMode, 3)
@@ -298,9 +289,6 @@ func (s *Scene3D) drawLightmappedGL(m *Mesh, t, lm *Texture, visible bool) {
 }
 
 func (s *Scene3D) DrawTintedGL(m *Mesh, t *Texture, world M4, tint [4]float32, blend, additive bool) {
-	if s.sunCapture { // the sun depth holds solid casters only
-		return
-	}
 	if t == nil {
 		return
 	}
@@ -384,9 +372,6 @@ func (s *Scene3D) drawModelFadedGL(m *Mesh, t *Texture, world M4, alphaRef, opac
 }
 
 func (s *Scene3D) DrawClothOverlayGL(m *Mesh, t *Texture, world M4, tint [4]float32) {
-	if s.sunCapture { // the sun depth holds solid casters only
-		return
-	}
 	if s.Shadow || s.meshOccluded(m, world) {
 		return
 	}

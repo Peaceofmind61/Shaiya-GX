@@ -58,7 +58,6 @@ func (s *Scene3D) CaptureWaterTarget(target *WaterTarget, clear V3, region Scree
 	s.vulkanFrame = frame
 	defer func() { s.vulkanFrame = current }()
 	frame.Reset()
-	frame.SetSunShadow(current.SunShadow())
 	if s.ReverseDepth && !s.Shadow {
 		frame.SetDepthClear(0)
 	}

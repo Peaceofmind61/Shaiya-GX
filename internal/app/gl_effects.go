@@ -5,5 +5,5 @@ import "github.com/Spelunkern/Shaiya-GX/internal/ui"
 // glEffects are the GX Effects the OpenGL 3.3 renderer draws; the rest stay
 // off and greyed out there.
 var glEffects = ui.EffectSupport{
-	BetterWeather: true, VolumetricFog: true, AmbientOcclusion: true, RichTerrain: true, DynamicShadows: true,
+	BetterWeather: true, VolumetricFog: true, AmbientOcclusion: true, RichTerrain: true,
 }

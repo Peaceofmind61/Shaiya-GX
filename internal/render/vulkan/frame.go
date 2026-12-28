@@ -72,7 +72,6 @@ type SpriteOptions struct {
 type Frame struct {
 	weather                     Weather
 	actorRanges                 [][2]int // meshes of characters, their gear included
-	sunShadow                   *SpriteTexture
 	distortion, distortionPhase float32
 	distortionSeed              uint32
 
@@ -223,7 +222,6 @@ func (f *Frame) Close() {
 }
 
 func (f *Frame) Reset() {
-	f.sunShadow = nil
 	if f.pending != nil {
 		if err := f.pending.wait(); err != nil {
 			f.RecordError(err)
@@ -1376,26 +1374,6 @@ func (f *Frame) output() attachment {
 	}
 	return f.target.color
 }
-
-// SetSunShadow retains the depth texture until this frame resets. A reflection
-// can sample it too, so the texture's producer need not outlive its consumers.
-func (f *Frame) SetSunShadow(t *SpriteTexture) {
-	if t == f.sunShadow {
-		return
-	}
-	if t != nil {
-		if !t.Valid() || t.device != f.device {
-			f.RecordError(fmt.Errorf("Vulkan sun shadow texture is closed or belongs to another device"))
-			return
-		}
-		t.users++
-		f.retained = append(f.retained, t)
-	}
-	f.sunShadow = t
-}
-
-// SunShadow returns the texture given to SetSunShadow.
-func (f *Frame) SunShadow() *SpriteTexture { return f.sunShadow }
 
 // BeginActor and EndActor bracket the meshes of characters, skinned or rigid,
 // which ambient occlusion treats apart from the scenery.

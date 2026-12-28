@@ -33,11 +33,9 @@ vec3 normalized(vec3 v) {
 }
 
 // Preserve the reference map shader's separate lighting and varyings.
-layout(location=7) out vec4 vSun;
 void main() {
     vec4 local = vec4(pos, 1);
     gl_Position = worldViewProj * local;
-    vSun = gx.sunMatrix * (world * local);
 #ifdef GX_FRAGMENT_CLIP
     vClipDistance = dot(world * local, clipPlane);
 #else

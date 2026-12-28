@@ -98,9 +98,9 @@ func (b *MapBatch) Draw(s *Scene3D) {
 		return
 	}
 	mapMaterial := s.vulkanRaster.MapMaterial
-	s.vulkanRaster.MapMaterial = !s.Silhouette()
+	s.vulkanRaster.MapMaterial = !s.Shadow
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
-	if !s.Silhouette() && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
 	} else {
 		b.drawSerial(s, b.draws)

@@ -14,7 +14,6 @@ import (
 const sceneUniformBinding = 8
 const skinPaletteBinding = 9
 const clothPositionsBinding = 10
-const sunShadowBinding = 11
 const maxSkinBones = 256
 const paletteBytes = 64 * maxSkinBones
 const terrainBitsBinding = 15
@@ -31,7 +30,6 @@ type SceneUniforms struct {
 	WaterFlags                            [4]int32
 	ReflectionViewport                    [4]float32
 	Projector                             [16]float32
-	SunMatrix                             [16]float32
 	SunParams                             [4]float32
 }
 
@@ -140,7 +138,6 @@ type scenePass struct {
 	boundMaterials                      []sceneDescriptorMaterial
 	descriptorUniforms, descriptorCloth vk.Buffer
 	descriptorFallback                  *SpriteTexture
-	descriptorSun                       *SpriteTexture
 	uniforms                            allocation
 	indirect                            allocation
 	indirectBytes                       int
@@ -173,7 +170,7 @@ func (d *Device) newScenePass(t *offscreen, writeAlpha bool) (*scenePass, error)
 func (p *scenePass) init() (err error) {
 	d := p.device
 	const vertexAndFragment = vk.SHADER_STAGE_VERTEX_BIT | vk.SHADER_STAGE_FRAGMENT_BIT
-	bindings := make([]vk.DescriptorSetLayoutBinding, sceneTextureCount+4)
+	bindings := make([]vk.DescriptorSetLayoutBinding, sceneTextureCount+3)
 	for i := range sceneTextureCount {
 		bindings[i] = vk.DescriptorSetLayoutBinding{
 			Binding: sceneTextureBinding(i), DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -191,10 +188,6 @@ func (p *scenePass) init() (err error) {
 	bindings[sceneTextureCount+2] = vk.DescriptorSetLayoutBinding{
 		Binding: clothPositionsBinding, DescriptorType: vk.DESCRIPTOR_TYPE_STORAGE_BUFFER,
 		DescriptorCount: 1, StageFlags: vk.SHADER_STAGE_VERTEX_BIT,
-	}
-	bindings[sceneTextureCount+3] = vk.DescriptorSetLayoutBinding{
-		Binding: sunShadowBinding, DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-		DescriptorCount: 1, StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT,
 	}
 	p.setLayout, err = d.descriptorSetLayout(&d.layouts.set, bindings)
 	if err != nil {
@@ -342,7 +335,7 @@ func (p *scenePass) prepare(frame *Frame) error {
 	if err := p.allocateDescriptors(len(p.materials)); err != nil {
 		return err
 	}
-	p.writeDescriptors(frame.fallback, frame.sunShadow)
+	p.writeDescriptors(frame.fallback)
 	return nil
 }
 
@@ -691,7 +684,7 @@ func (p *scenePass) allocateDescriptors(count int) error {
 		pool, err := vk.CreateDescriptorPool(d.logical, &vk.DescriptorPoolCreateInfo{
 			MaxSets: uint32(capacity),
 			PPoolSizes: []vk.DescriptorPoolSize{
-				{Typ: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, DescriptorCount: uint32(capacity * (sceneTextureCount + 1))},
+				{Typ: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, DescriptorCount: uint32(capacity * sceneTextureCount)},
 				{Typ: vk.DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, DescriptorCount: uint32(capacity * 2)},
 				{Typ: vk.DESCRIPTOR_TYPE_STORAGE_BUFFER, DescriptorCount: uint32(capacity)},
 			},
@@ -724,15 +717,11 @@ func (p *scenePass) allocateDescriptors(count int) error {
 	return nil
 }
 
-func (p *scenePass) writeDescriptors(fallback, sun *SpriteTexture) {
-	if sun == nil {
-		sun = fallback // white decodes past the far plane: everything lit
-	}
+func (p *scenePass) writeDescriptors(fallback *SpriteTexture) {
 	// A scene pass belongs to one frame slot. Its GPU work has retired
 	// before prepare, so unchanged descriptor sets can be reused.
 	if p.descriptorUniforms != p.uniforms.buffer || p.descriptorCloth != p.clothPositions.buffer ||
-		p.descriptorFallback != fallback || p.descriptorSun != sun {
-		p.descriptorSun = sun
+		p.descriptorFallback != fallback {
 		clear(p.boundMaterials)
 		p.descriptorUniforms = p.uniforms.buffer
 		p.descriptorCloth = p.clothPositions.buffer
@@ -764,10 +753,6 @@ func (p *scenePass) writeDescriptors(fallback, sun *SpriteTexture) {
 		}, vk.WriteDescriptorSet{
 			DstSet: p.sets[i], DstBinding: skinPaletteBinding, DescriptorType: vk.DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
 			PBufferInfo: palette,
-		})
-		writes = append(writes, vk.WriteDescriptorSet{
-			DstSet: p.sets[i], DstBinding: sunShadowBinding, DescriptorType: vk.DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-			PImageInfo: []vk.DescriptorImageInfo{{Sampler: p.samplers[0], ImageView: sun.image.view, ImageLayout: vk.IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}},
 		})
 		for slot, texture := range material.Textures {
 			view := fallback.image.view

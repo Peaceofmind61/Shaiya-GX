@@ -85,7 +85,7 @@ func (b *CharacterBatch) DrawNPCs(k *render.Skinner, s *render.Scene3D, actors [
 
 func (b *CharacterBatch) draw(k *render.Skinner, s *render.Scene3D, actors []*Character, minimum int) {
 	b.Stats = CrowdDrawStats{}
-	if len(actors) < minimum || s.Silhouette() || !k.CrowdInstancing() {
+	if len(actors) < minimum || s.Shadow || !k.CrowdInstancing() {
 		before := render.DrawCalls()
 		for _, c := range actors {
 			c.Draw(k, s)
