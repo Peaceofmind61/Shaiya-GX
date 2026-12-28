@@ -64,7 +64,7 @@ administration tools, not required for ordinary account creation.
 
 ## Run the client
 
-Download the [complete gx-v0.1.43 portable](https://drive.google.com/file/d/1YFlxl4Ccu8MNewgttxAcsGpqCBbS2Q3G/view?usp=sharing) from Drive and extract it. Start `Server/Start GX Server.bat` (Windows) or `Server/Start GX Server.sh` (Linux), enter `start`, then open the client for your system in `Client/`. Keep `Client/data/` beside the clients. To update an existing installation using the GitHub binaries, follow the [binary update instructions](client-portable.md).
+Download the [complete gx-v1.0.0 portable](https://drive.google.com/file/d/1TJguaPpvOqXM01xy_KELsXvCadcinjs-/view?usp=sharing) from Drive and extract it. Start `Server/Start GX Server.bat` (Windows) or `Server/Start GX Server.sh` (Linux) or `Server/Start GX Server.command` (macOS, see the [macOS notes](building-and-testing.md#macos)), enter `start`, then open the client for your system in `Client/`. Keep `Client/data/` beside the clients. To update an existing installation using the GitHub binaries, follow the [binary update instructions](client-portable.md).
 The game discovers its data automatically; no build tools or data conversion are needed.
 
 See [portable client requirements and updates](client-portable.md). GitHub releases provide executable updates without data. Developers can instead [build from source](building-and-testing.md) and [import their compatible archives](data-formats.md); keep game data outside Git. Do not use the original `Game.exe` to run GX.
