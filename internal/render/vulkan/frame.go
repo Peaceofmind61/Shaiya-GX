@@ -70,8 +70,6 @@ type SpriteOptions struct {
 // Frame records GX scene and UI draws for a fixed-size target. Reset it
 // before recording a new frame.
 type Frame struct {
-	weather                     Weather
-	actorRanges                 [][2]int // meshes of characters, their gear included
 	distortion, distortionPhase float32
 	distortionSeed              uint32
 
@@ -272,7 +270,6 @@ func (f *Frame) Reset() {
 	f.paletteMatrices = f.paletteMatrices[:0]
 	f.palettes = f.palettes[:0]
 	f.overlays = f.overlays[:0]
-	f.actorRanges = f.actorRanges[:0]
 	f.depth = 1
 	f.background = nil
 	f.depthRequested, f.depthReady = false, false
@@ -280,7 +277,6 @@ func (f *Frame) Reset() {
 	f.temporalInput = nil
 	f.sceneScissor = vk.Rect2D{}
 	f.SetDistortion(0, 0, 0)
-	f.weather = Weather{}
 	f.err = nil
 }
 
@@ -1196,19 +1192,8 @@ func (f *Frame) prepare() error {
 		sceneEnd := f.sceneEnd()
 		for i := range f.meshes {
 			f.meshes[i].samples = vk.SAMPLE_COUNT_1_BIT
-			// Only the scene the occlusion pass reads is marked: elsewhere,
-			// as in portraits, alpha is part of the picture.
-			f.meshes[i].markActor = false
 			if i < sceneEnd {
-				f.meshes[i].markActor = f.marksActors() && f.meshes[i].skinned()
 				f.meshes[i].samples = f.sceneTarget().samples
-			}
-		}
-		if f.marksActors() {
-			for _, r := range f.actorRanges {
-				for i := r[0]; i < min(r[1], sceneEnd); i++ {
-					f.meshes[i].markActor = true
-				}
 			}
 		}
 		if f.scene == nil {
@@ -1242,14 +1227,8 @@ func (f *Frame) sceneEnd() int {
 	return len(f.meshes)
 }
 
-// marksActors: a later screen pass treats characters differently, so they
-// write a mark in the scene's alpha.
-func (f *Frame) marksActors() bool {
-	return f.weatherOn()
-}
-
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 && !f.weatherOn() {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1270,9 +1249,6 @@ func (f *Frame) preparePostProcess() (err error) {
 	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
 		err = f.post.initDistortion()
 	}
-	if err == nil && f.weatherOn() && f.post.weatherFilter == 0 {
-		err = f.post.initWeather()
-	}
 	if err != nil {
 		f.post.close()
 		f.post = nil
@@ -1281,9 +1257,6 @@ func (f *Frame) preparePostProcess() (err error) {
 }
 
 func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
-	if f.marksActors() && !f.writeAlpha {
-		clear[3] = 1 // opaque except where actors mark themselves
-	}
 	for _, pass := range f.texturePasses {
 		pass.frame.recordTexture(cmd, pass.clear)
 	}
@@ -1332,10 +1305,6 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	}
 	// Weather comes first, so that occlusion also shades settled snow; it hands
 	// the actor mark on when occlusion follows.
-	if f.weatherOn() && f.depth == 0 {
-		w := f.weather
-		f.post.weather(cmd, w)
-	}
 	// Reversed depth only: the sky and cleared pixels are zero. This runs before
 	// the other filters, which would overwrite the actor mark in alpha.
 	if f.glow > 0 {
@@ -1361,14 +1330,4 @@ func (f *Frame) output() attachment {
 		return f.post.toned
 	}
 	return f.target.color
-}
-
-// BeginActor and EndActor bracket the meshes of characters, skinned or rigid,
-// which ambient occlusion treats apart from the scenery.
-func (f *Frame) BeginActor() { f.actorRanges = append(f.actorRanges, [2]int{len(f.meshes), 0}) }
-
-func (f *Frame) EndActor() {
-	if n := len(f.actorRanges); n != 0 {
-		f.actorRanges[n-1][1] = len(f.meshes)
-	}
 }

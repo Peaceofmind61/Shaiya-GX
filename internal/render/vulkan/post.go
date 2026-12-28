@@ -160,10 +160,6 @@ func (p *screenPass) draw(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.D
 }
 
 type postEffects struct {
-	weatherScreen                      *screenPass
-	weatherOutput, weatherLayer        attachment
-	weatherFilter                      vk.Pipeline
-	weatherInput                       [2]vk.DescriptorSet
 	lightScreen                        *screenPass
 	lightOutput, lightLayer            attachment
 	lightInput                         [2]vk.DescriptorSet
@@ -276,14 +272,6 @@ func (p *postEffects) close() {
 	}
 	p.lightOutput.close(d)
 	p.lightLayer.close(d)
-	if p.weatherFilter != 0 {
-		vk.DestroyPipeline(d.logical, p.weatherFilter, nil)
-	}
-	if p.weatherScreen != nil {
-		p.weatherScreen.close()
-	}
-	p.weatherOutput.close(d)
-	p.weatherLayer.close(d)
 	p.screen.close()
 	p.aaColor.close(d)
 	p.distortionColor.close(d)

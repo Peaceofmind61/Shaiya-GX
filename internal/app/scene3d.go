@@ -78,7 +78,6 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	w.DrawTranslucentVANI(s)
 	s.ReplayEffects(true)
 	w.DrawMenuMapEffects(s)
-	a.endSelectAtmosphere(w, eye, target, width, height, settings)
 	s.End()
 }
 

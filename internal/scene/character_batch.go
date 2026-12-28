@@ -334,7 +334,6 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	if ambient <= 0 {
 		ambient = .8
 	}
-	s.BeginActor()
 	before := render.DrawCalls()
 	packed, written := k.DrawCrowdIndirect(s, &b.skin, b.groups, b.instances, &b.palettes, ambient)
 	if !packed {
@@ -374,7 +373,6 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	}
 	b.equipment.Draw(s)
 	b.Stats.Rigid += render.DrawCalls() - before
-	s.EndActor()
 	if len(b.weaponFX) > 0 {
 		// Opaque depths are complete. Keep the original actor/attachment/layer
 		// order among effects, with depth writes disabled throughout their pass.

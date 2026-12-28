@@ -219,9 +219,6 @@ func (s *Scene3D) vulkanUniforms(world, mv, mvp M4, style vulkanSceneStyle, clip
 	if style.lit {
 		uniforms.MaterialFlags[1] = 1
 	}
-	if s.actorDepth > 0 {
-		uniforms.MaterialFlags[1] |= 2
-	}
 	if style.terrainLight {
 		uniforms.MaterialFlags[2] = 1
 	}
@@ -490,21 +487,6 @@ func (s *Scene3D) queueStreamedWorld(vertices []Vertex, indices []uint32, world 
 		s.vulkanFrame.AddStreamedMesh(data, indices, uniforms, material, raster)
 	}
 	drawCalls++
-}
-
-// BeginActor and EndActor bracket a character's draws, its gear included.
-func (s *Scene3D) BeginActor() {
-	s.actorDepth++
-	if s.vulkanFrame != nil {
-		s.vulkanFrame.BeginActor()
-	}
-}
-
-func (s *Scene3D) EndActor() {
-	s.actorDepth--
-	if s.vulkanFrame != nil {
-		s.vulkanFrame.EndActor()
-	}
 }
 
 // sceneVulkan is the Vulkan state of a Scene3D.

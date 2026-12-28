@@ -66,7 +66,6 @@ type MeshMaterial struct {
 }
 
 type sceneDraw struct {
-	markActor                        bool // write the ambient occlusion actor mark
 	indirectFirst, indirectCount     int
 	instanceFirst                    int
 	instanceCount                    uint32
@@ -89,7 +88,6 @@ type scenePipelineKey struct {
 	instanced      bool
 	mapBatch       bool
 	terrainOverlay bool
-	markActor      bool
 	water          bool
 }
 
@@ -98,7 +96,7 @@ func (d sceneDraw) pipelineKey() scenePipelineKey {
 	return scenePipelineKey{
 		samples: d.samples, raster: d.raster, skinned: d.skinned(),
 		instanced: d.instanceCount != 0 || batch, mapBatch: batch, terrainOverlay: d.terrainOverlay,
-		markActor: d.markActor, water: d.uniforms.MaterialFlags[0] == 6,
+		water: d.uniforms.MaterialFlags[0] == 6,
 	}
 }
 
@@ -562,7 +560,7 @@ func (p *scenePass) newPipeline(key scenePipelineKey) (vk.Pipeline, error) {
 		depth: vk.PipelineDepthStencilStateCreateInfo{
 			DepthTestEnable: state.DepthTest, DepthWriteEnable: state.DepthWrite, DepthCompareOp: depth,
 		},
-		blend:        []vk.PipelineColorBlendAttachmentState{sceneBlend(state, p.writeAlpha, key.markActor)},
+		blend:        []vk.PipelineColorBlendAttachmentState{sceneBlend(state, p.writeAlpha)},
 		colorFormats: []vk.Format{colorFormat}, depthFormat: p.target.depthFormat,
 		samples: key.samples, layout: layout,
 	})
@@ -575,7 +573,7 @@ func (p *scenePass) newPipeline(key scenePipelineKey) (vk.Pipeline, error) {
 	return pipeline, err
 }
 
-func sceneBlend(raster MeshRaster, writeAlpha, actor bool) vk.PipelineColorBlendAttachmentState {
+func sceneBlend(raster MeshRaster, writeAlpha bool) vk.PipelineColorBlendAttachmentState {
 	state := vk.PipelineColorBlendAttachmentState{
 		ColorWriteMask: vk.COLOR_COMPONENT_R_BIT | vk.COLOR_COMPONENT_G_BIT | vk.COLOR_COMPONENT_B_BIT,
 		BlendEnable:    raster.Blend != MeshOpaque,
@@ -590,8 +588,8 @@ func sceneBlend(raster MeshRaster, writeAlpha, actor bool) vk.PipelineColorBlend
 	case MeshCustomBlend:
 		state.SrcColorBlendFactor, state.DstColorBlendFactor = raster.Source, raster.Destination
 		if !writeAlpha {
-			// The scene is opaque. Its stored alpha marks actors for post-processing
-			// and must not affect how EFT materials blend with the scene.
+			// The scene is opaque: its stored alpha must not affect how EFT
+			// materials blend with it.
 			state.SrcColorBlendFactor = opaqueDestinationBlend(raster.Source)
 			state.DstColorBlendFactor = opaqueDestinationBlend(raster.Destination)
 		}
@@ -599,14 +597,6 @@ func sceneBlend(raster MeshRaster, writeAlpha, actor bool) vk.PipelineColorBlend
 	if writeAlpha {
 		state.ColorWriteMask |= vk.COLOR_COMPONENT_A_BIT
 		state.SrcAlphaBlendFactor, state.DstAlphaBlendFactor = state.SrcColorBlendFactor, state.DstColorBlendFactor
-	} else if actor && (raster.Blend == MeshOpaque || raster.Blend == MeshAlpha) {
-		// Alpha is otherwise unused: zero marks actors for ambient occlusion.
-		// Both alpha factors are zero; colour blends as before.
-		if raster.Blend == MeshOpaque {
-			state.BlendEnable = true
-			state.SrcColorBlendFactor, state.DstColorBlendFactor = vk.BLEND_FACTOR_ONE, vk.BLEND_FACTOR_ZERO
-		}
-		state.ColorWriteMask |= vk.COLOR_COMPONENT_A_BIT
 	}
 	return state
 }

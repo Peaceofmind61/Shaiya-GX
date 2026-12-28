@@ -7,8 +7,6 @@ import (
 
 // Scene3D holds the per-frame camera and draw state.
 type Scene3D struct {
-	// Post holds the screen-space GX Effects of the OpenGL renderer.
-	Post              PostEffects
 	LimitCrowdUploads bool
 
 	HideMapEffects       bool
@@ -34,7 +32,6 @@ type Scene3D struct {
 	LightDir            V3
 	// Realistic Water: depth of the water per terrain sample over the map span.
 
-	actorDepth       int
 	Ambient          float32
 	CharacterAmbient float32 // optional UI preview fill; zero keeps native character lighting
 	FogColor         V3
@@ -60,15 +57,6 @@ func (s *Scene3D) Begin() {
 	s.projection = s.depthProjection(s.Proj)
 
 	s.vulkanRaster = vulkan.MeshRaster{DepthTest: true, DepthWrite: true, ReverseZ: s.ReverseDepth && !s.Shadow}
-}
-
-// SetWeather forwards the frame's rain or snow.
-func (s *Scene3D) SetWeather(w vulkan.Weather) {
-	if s.vulkanFrame != nil {
-		s.vulkanFrame.SetWeather(w)
-	} else if gl.Active() {
-		s.Post.weather, s.Post.hasWeath = w, w.Kind > 0 || w.Fog > 0
-	}
 }
 
 // End restores the 2D state.

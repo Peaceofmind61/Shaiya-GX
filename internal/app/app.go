@@ -271,7 +271,6 @@ type App struct {
 	login3                              *scene.LoginScene
 	login3Failed                        bool
 	wv                                  *worldView
-	selection                           selectView
 	dungeonMinimaps                     dungeonMinimapData
 	hoverPicking                        bool
 	hoveredMob                          uint32
@@ -476,7 +475,6 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		return nil, err
 	}
 	a.gameMenu.Compatibility = render.OpenGL()
-	a.gameMenu.Supported = glEffects
 	a.gameMenu.Running = platform.RendererVulkan
 	if render.OpenGL() {
 		a.gameMenu.Running = platform.RendererOpenGL
@@ -957,7 +955,6 @@ func (a *App) drawFrame(w, h int) error {
 		return nil
 	}
 	if render.OpenGL() {
-		a.applyGLEffects()
 		a.applySceneGlow()
 	}
 	if a.editorPreview {

@@ -12,7 +12,6 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
-	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
@@ -54,7 +53,6 @@ type worldView struct {
 	waterFailed                 bool
 	sunFlare                    sunFlare
 	weather                     weatherView
-	fog                         fogView
 	mapView                     mapView
 	portrait                    *render.Texture
 	portraitAppearance          scene.Appearance
@@ -1142,9 +1140,7 @@ func (a *App) drawWorldView(w, h int) {
 	// Water Surface Effect controls reflection/refraction, not water visibility.
 	if surfaceVisible {
 		// Water takes ripples from the shader's curtains but no snow or wetness.
-		s.BeginActor()
 		v.world.DrawVisibleWater(s)
-		s.EndActor()
 	}
 	beforeVANI := render.DrawCalls()
 	s.ClipPlane = emerged
@@ -1168,19 +1164,8 @@ func (a *App) drawWorldView(w, h int) {
 	if a.editorPreview {
 		a.drawHiddenBoxes()
 	}
-	if !underwater && !settings.BetterWeather {
+	if !underwater {
 		v.weather.draw(s, a.assets, eye)
-	}
-	if !underwater && (settings.BetterWeather || settings.VolumetricFog && v.world.Sky != nil) {
-		var w vulkan.Weather
-		if settings.BetterWeather {
-			w = v.weather.shader(s.View, eye, weatherFar, far)
-		}
-		if settings.VolumetricFog && v.world.Sky != nil {
-			v.fog.apply(&w, s.View, eye, target, weatherFar, far, float32(a.frameDT))
-			w.Haze = weatherColor
-		}
-		s.SetWeather(w)
 	}
 	s.WaterReflection = nil
 	s.WaterBelow = false

@@ -139,14 +139,6 @@ func (a *App) beginSceneScale(w, h int) *render.ScaledTarget {
 	return g.scaledTarget
 }
 
-// applyGLEffects runs the screen-space GX Effects over the resolved scene.
-func (a *App) applyGLEffects() {
-	if a.gl.frameTarget == nil {
-		return
-	}
-	a.scene3d.Post.Apply(a.gl.frameTarget)
-}
-
 func (a *App) applySceneGlow() {
 	g := &a.gl
 	if !a.scene3d.ReverseDepth || g.glowFailed {
@@ -178,5 +170,4 @@ func (a *App) closeGL() {
 	}
 	g.msaaTarget.Delete()
 	g.scaledTarget.Delete()
-	a.scene3d.Post.Delete()
 }
