@@ -27,7 +27,7 @@ func LoadLoginScene(parent *Assets) (*LoginScene, error) {
 		a.CloseCharacterResources()
 		return nil, err
 	}
-	s := &LoginScene{World: w, assets: a, LoginMotion: NewLoginMotion(), sky: a.Texture("Sky/login_sky.dds")}
+	s := &LoginScene{World: w, assets: a, LoginMotion: NewLoginMotion(), sky: a.Texture("Sky/login_sky.png")}
 	s.back, _ = a.SMOD("Entity/Building/login_effect_back01a.SMOD")
 	s.smoke, _ = a.SMOD("Entity/Building/Logineffect_smoke01a.SMOD")
 	s.rock, _ = a.SMOD("Entity/Building/Login_floatrock.SMOD")
