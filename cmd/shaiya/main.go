@@ -155,7 +155,7 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		}
 	})
 	windowConfig := platform.Config{
-		Title: "Shaiya GX", IconDir: filepath.Join(dataDir, "icon"), Width: w, Height: h,
+		Title: "Shaiya GX", IconDir: filepath.Join(dataDir, "interface", "icon", "app"), Width: w, Height: h,
 		Hidden: autoUser != "" || shot != "", RememberSize: true, RestoreSize: restoreSize,
 	}
 	var win *platform.Window

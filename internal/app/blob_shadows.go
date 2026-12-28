@@ -7,7 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 )
 
-// A blob is a 2r square of the original shadow texture (data/shadow.png in GX
+// A blob is a 2r square of the original shadow texture (data/interface/shadow.png in GX
 // data) at the actor position raised .05, tilted to the plane through terrain
 // heights at (x-1,z+1), (x+1,z+1) and (x,z-1) (flat in dungeons), alpha
 // blended without depth writes: radius .5 for monsters, .3 for users and NPCs.
@@ -109,7 +109,7 @@ func (a *App) prepareBlobs(casters []shadowCaster) *blobShadows {
 	}
 	if !b.loaded {
 		b.loaded = true
-		b.texture = a.assets.Texture("shadow.png")
+		b.texture = a.assets.Texture("interface/shadow.png")
 	}
 	if b.texture == nil {
 		return nil

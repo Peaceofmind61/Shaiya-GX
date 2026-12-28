@@ -12,7 +12,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// System icons are the brand logos in data/icon/system/, drawn at text height.
+// System icons are the brand logos in data/interface/icon/system/, drawn at text height.
 const systemIconSize = 13
 
 const (
@@ -138,7 +138,7 @@ func (a *App) drawSystemInfo(w, y int) {
 }
 
 func (a *App) systemIconTexture(name string) *render.Texture {
-	file := "icon/system/" + name + ".png"
+	file := "interface/icon/system/" + name + ".png"
 	if a.uploadUI == nil {
 		return a.assets.Texture(file)
 	}
