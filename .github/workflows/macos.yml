@@ -1,0 +1,52 @@
+name: GX macOS
+# Builds the universal (Apple silicon + Intel) client and server on a GitHub
+# macOS runner. Run it for a release: `gh workflow run macos.yml`.
+on:
+  workflow_dispatch:
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - name: Build the client
+        run: ./tools/build-macos.sh
+      - name: Build the server
+        run: |
+          out="$PWD/build/macos/server"
+          mkdir -p "$out/slices"
+          for program in gx_login gx_world gx_console; do
+            for arch in arm64 amd64; do
+              CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags='-s -w' \
+                -o "$out/slices/$program-$arch" "./server/cmd/$program"
+            done
+            lipo -create "$out/slices/$program-arm64" "$out/slices/$program-amd64" -output "$out/$program"
+            codesign --force --sign - "$out/$program"
+          done
+          rm -r "$out/slices"
+          tar -C "$out" -czf build/macos/gx-server-macos-bin.tar.gz .
+      - name: Start and stop the server from a portable layout
+        run: |
+          root="$RUNNER_TEMP/GX Server"
+          mkdir -p "$root/build/macos"
+          tar -C "$root/build/macos" -xzf build/macos/gx-server-macos-bin.tar.gz
+          cp -R server/data server/ai "$root/"
+          cd /
+          { printf 'start\n'; sleep 45; printf 'stop\n'; sleep 5; } | "$root/build/macos/gx_console" | tee "$RUNNER_TEMP/console.log"
+          grep -q 'login: ON | world: ON' "$RUNNER_TEMP/console.log"
+          grep -q 'server stopped' "$RUNNER_TEMP/console.log"
+      - name: Verify the client
+        run: |
+          binary='build/macos/Shaiya GX.app/Contents/MacOS/Shaiya GX'
+          lipo -archs "$binary"
+          codesign --verify 'build/macos/Shaiya GX.app'
+          "$binary" -h 2>&1 | head -40 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gx-macos
+          path: |
+            build/macos/gx-client-macos-universal.zip
+            build/macos/gx-server-macos-bin.tar.gz
+          if-no-files-found: error
