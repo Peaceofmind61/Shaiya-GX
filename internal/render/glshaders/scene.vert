@@ -192,7 +192,6 @@ void main() {
 	#endif
 	gl_Position = mvp * local;
 #ifndef GX_VULKAN
-	if (mode == 14) vEffectColor = vec4(local.xyz, 1.0); // Better Skies: the dome direction
 	// Water: the way to the eye, recovered from the rigid view matrix.
 	if (mode == 6) vEffectColor = vec4(-(transpose(mat3(mv)) * mv[3].xyz) - (wm * local).xyz, 1.0);
 #endif

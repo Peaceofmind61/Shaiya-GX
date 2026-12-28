@@ -88,7 +88,6 @@ type Skinner struct {
 	uClipPlane         int32
 	uOpacity           int32
 	uCorpseFade        int32
-	day                dayUniforms
 	uCrowdBase         int32
 	crowdAtlas         vertexTexels
 	crowdBuffers       [2]uint32

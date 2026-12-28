@@ -89,8 +89,6 @@ const packedMapFS = `#version 330 core
 uniform sampler2D images[16];
 uniform vec3 fogColor;
 uniform vec2 fogRange;
-uniform vec4 dayLight; // Better Skies: rgb light on the scenery, w: on
-uniform vec4 dayLift;  // rgb ambient fill
 
 in vec2 vUV, vUV2;
 in float vDepth, vDiffuse;
@@ -126,7 +124,6 @@ void main() {
 		color.rgb *= sampleMaterial(int(vMaterial.y),vUV2,dx2,dy2).rgb;
 	else if (vMaterial.y == -1.0)
 		color.rgb *= vDiffuse;
-	if (dayLight.w > 0.0) color.rgb = color.rgb*dayLight.rgb + dayLift.rgb*(1.0 - clamp(color.rgb, 0.0, 1.0));
 	if (fogRange.y > fogRange.x) {
 		float f=clamp((fogRange.y-vDepth)/(fogRange.y-fogRange.x),0.0,1.0);
 		color.rgb=mix(fogColor,color.rgb,f);
@@ -141,7 +138,6 @@ type packedMapShader struct {
 	clip, light, ambient, fog, fogRange int32
 	imageIDs, imageCount                int32
 	view, projection, eye               int32
-	day                                 dayUniforms
 	recordLimit, atlasHeight            int
 }
 
@@ -169,7 +165,6 @@ func (p *packedMapShader) init(translucent bool) error {
 	p.fog, p.fogRange = location("fogColor"), location("fogRange")
 	p.view, p.projection, p.eye = location("view"), location("projection"), location("cameraEye")
 	p.imageIDs, p.imageCount = location("imageIDs[0]"), location("imageCount")
-	p.day = dayLocations(p.program)
 	var old int32
 	gl.GetIntegerv(gl.CURRENT_PROGRAM, &old)
 	gl.UseProgram(program)
@@ -560,7 +555,6 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 	}
 	gl.Uniform4f(shader.eye, s.cameraEye[0], s.cameraEye[1], s.cameraEye[2], relative)
 	gl.Uniform4fv(shader.clip, 1, &s.ClipPlane[0])
-	shader.day.set(s)
 	gl.Uniform3f(shader.light, s.LightDir[0], s.LightDir[1], s.LightDir[2])
 	gl.Uniform1f(shader.ambient, s.Ambient)
 	gl.Uniform3f(shader.fog, s.FogColor[0], s.FogColor[1], s.FogColor[2])

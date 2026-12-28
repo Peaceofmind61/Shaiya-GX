@@ -27,7 +27,6 @@ layout(binding=6) uniform sampler2D waterNormalB;
 #ifdef GX_WATER
 #endif
 #include "rich_terrain.glsl"
-#include "painted_sky.glsl"
 layout(location=9) in vec4 vSun;
 VARYING(0) in vec2 vUV;
 VARYING(1) in vec2 vUV2;
@@ -66,10 +65,6 @@ void main() {
   if (alphaRef >= 0.0 && texture(tex0, vUV).a <= alphaRef) discard;
   #endif
   frag = sunPackDepth(gl_FragCoord.z);
-  return;
- }
- if (mode == 14) {
-  frag = vec4(paintedSky(vEffectColor.xyz), 1.0);
   return;
  }
  if (mode == 13) {
@@ -227,9 +222,8 @@ void main() {
 			float direct = max(vDiffuse - fill, 0.0);
 			visibility = 1.0 - (1.0 - visibility) * direct / max(vDiffuse, 0.001);
 		}
-		c.rgb = daylight(c.rgb * visibility);
+		c.rgb *= visibility;
 	}
-	else if (mode == 6) c.rgb = daylight(c.rgb);
 	if (fogRange.y > fogRange.x) {
 		float f = clamp((fogRange.y - vDepth) / (fogRange.y - fogRange.x), 0.0, 1.0);
 		c.rgb = mix(fogColor, c.rgb, f);

@@ -36,10 +36,6 @@ func (a *App) captureSunShadows() {
 	strength := .44 * (1 - .25*min(v.weather.blend, 1))
 	s.ClearSun()
 	direction := sunShadowLight
-	if v.painted {
-		direction = sunShadowRaised(s.LightDir)
-		strength *= 1 - .55*min(v.day.current.stars, 1)
-	}
 	s.CaptureSun(&v.sunShadow, direction, center, strength, func() {
 		v.world.DrawOpaque(s)
 		a.drawNPCs()

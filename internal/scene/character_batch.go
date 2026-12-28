@@ -381,10 +381,8 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 		before = render.DrawCalls()
 		for _, job := range b.weaponFX {
 			if enchant := job.attachment.enchant; enchant != nil && !job.attachment.hideEnchant {
-				addEnchantLight(s, enchant)
 			}
 			if glow := job.attachment.glow; glow != nil && !job.attachment.hideGlow {
-				addGlowLight(s, glow, job.world)
 			}
 		}
 		jobs := slices.Clone(b.weaponFX)

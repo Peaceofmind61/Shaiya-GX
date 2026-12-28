@@ -17,13 +17,6 @@ var skinVertex string
 //go:embed scene_uniforms.glsl
 var sceneUniforms string
 
-//go:embed painted_sky.glsl
-var paintedSky string
-
-// The Vulkan renderer reads the sky colours and the day's light from its
-// uniform block; here they are loose uniforms.
-var skyUniforms = strings.NewReplacer("gx.projector", "skyPalette", "gx.dayLift", "dayLift")
-
 //go:embed rich_terrain.glsl
 var richTerrain string
 
@@ -39,7 +32,6 @@ var TerrainLayerBlocks string
 var sceneIncludes = strings.NewReplacer(
 	`#include "scene_uniforms.glsl"`, sceneUniforms,
 	`#include "terrain_layer_blocks.glsl"`, TerrainLayerBlocks,
-	`#include "painted_sky.glsl"`, skyUniforms.Replace(paintedSky),
 )
 
 var (

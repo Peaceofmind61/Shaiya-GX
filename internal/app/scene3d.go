@@ -54,7 +54,6 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 	s.FogColor, s.FogStart, s.FogEnd = w.FogColor, w.FogStart, w.FogEnd
 	// Select maps light (Phoenix account_ep5_render, X mirrored back to raw).
 	s.LightDir = render.V3{-0.513, -1, 0.858}
-	a.beginSelectSky(w, settings)
 	s.Begin()
 	w.Update(float32(a.frameDT))
 	actor := a.selectActor(w)
@@ -62,11 +61,7 @@ func (a *App) drawWorld(w *scene.World, eye, target render.V3, width, height int
 		a.advanceSelectionActor(actor, w.Height)
 	}
 	sunlit := a.selectShadows(w, actor, settings)
-	if a.selection.painted {
-		w.Sky.DrawPainted(s, eye, a.selection.palette)
-	} else {
-		w.Sky.Draw(s, eye)
-	}
+	w.Sky.Draw(s, eye)
 	w.DrawOpaque(s)
 	s.HoldEffects() // until the grass is down
 	if actor != nil {

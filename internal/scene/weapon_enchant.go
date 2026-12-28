@@ -15,7 +15,6 @@ import (
 type weaponEnchantLayer struct {
 	definition effect.SEFFEmitter
 	texture    *render.Texture
-	tint       [3]float32
 }
 type weaponEnchantRecipe struct{ layers []weaponEnchantLayer }
 type weaponEnchant struct {
@@ -68,11 +67,7 @@ func (a *Assets) weaponEnchantRecipe(record int32) *weaponEnchantRecipe {
 			clientlog.Warnf("Weapon.Seff record %d: missing texture %q", record, name)
 			return nil
 		}
-		tint := a.lightTint(file)
-		for c := range tint {
-			tint[c] *= float32(d.Color[c]) / 255
-		}
-		r.layers = append(r.layers, weaponEnchantLayer{definition: d, texture: texture, tint: tint})
+		r.layers = append(r.layers, weaponEnchantLayer{definition: d, texture: texture})
 	}
 	if a.effectTexture == nil && a.weaponQuad == nil {
 		a.weaponQuad = a.newMesh([]render.Vertex{
@@ -172,7 +167,6 @@ func (c *Character) drawWeaponEnchant(s *render.Scene3D, a *attachment, matrix r
 	}
 	// The light belongs to the pass once, however often the effect is replayed.
 	c.prepareWeaponEnchant(s.View, enchant, matrix, s.ActiveOcclusion())
-	addEnchantLight(s, enchant)
 	if !s.HoldEffect(draw) {
 		c.submitWeaponEnchant(s, enchant)
 	}

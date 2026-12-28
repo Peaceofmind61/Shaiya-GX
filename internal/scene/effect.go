@@ -72,13 +72,11 @@ type Effect struct {
 	instanceFrames       []float32
 	instancePoses        []render.EffectPose
 	geometryCache        *render.EffectGeometryCache
-	light                effectLight
 }
 
 type effectTemplate struct {
 	emitters []effectEmitter
 	skipped  int
-	light    effectLight
 }
 
 // Native 0x55ec16 advances the emitter's texture clock once per update,
@@ -184,7 +182,6 @@ func loadEffectLibrary(a *Assets, file string, sequence int, l *effect.Library) 
 	if len(template.emitters) == 0 {
 		return nil, fmt.Errorf("EFT: no supported linear emitters (%d skipped)", template.skipped)
 	}
-	template.light = a.emittersLight(l, template.emitters, false)
 	if a.effectQuad == nil {
 		a.effectQuad = a.newMesh(render.EffectBillboardGeometry(false))
 	}
@@ -228,7 +225,7 @@ func (a *Assets) loadEffectGeometry(filename string) (*effectGeometry, error) {
 }
 
 func newEffect(a *Assets, t *effectTemplate) *Effect {
-	x := &Effect{emitters: append([]effectEmitter(nil), t.emitters...), quad: a.effectQuad, mirrorQuad: a.effectMirrorQuad, Skipped: t.skipped, light: t.light, basis: render.Identity(), geometryCache: &a.gpuEffects}
+	x := &Effect{emitters: append([]effectEmitter(nil), t.emitters...), quad: a.effectQuad, mirrorQuad: a.effectMirrorQuad, Skipped: t.skipped, basis: render.Identity(), geometryCache: &a.gpuEffects}
 	if a.effectSeed != nil {
 		x.random = rand.New(rand.NewPCG(a.effectSeed.Uint64(), a.effectSeed.Uint64()))
 	}

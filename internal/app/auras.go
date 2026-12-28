@@ -152,11 +152,6 @@ func (a *App) drawAuras() {
 			if len(group.at) > 0 {
 				scene.DrawEffectInstances(a.scene3d, group.effect, group.at, nil)
 			}
-			for _, wearers := range [][]render.V3{group.own, group.at} {
-				for _, at := range wearers {
-					scene.AddAuraLight(a.scene3d, group.effect, at)
-				}
-			}
 		}
 		group.own, group.at = group.own[:0], group.at[:0]
 	}
@@ -174,6 +169,5 @@ func (a *App) drawRosterAura(owner *scene.Character) {
 	at := render.V3{owner.World[12], owner.World[13], owner.World[14]}
 	if effect := a.advanceAura(&a.rosterAura, item, at); effect != nil {
 		effect.Draw(a.scene3d)
-		scene.AddAuraLight(a.scene3d, effect, at)
 	}
 }

@@ -274,7 +274,6 @@ func (c *Character) drawAttachments(s *render.Scene3D, finals []render.M4) {
 		}
 		if a.glow != nil && !a.hideGlow && a.bone >= 0 && a.bone < len(finals) && !s.Shadow && !s.HideWeaponEffects {
 			c.updateWeaponGlow(a, a.extra.Mul(finals[a.bone]).Mul(c.World))
-			addGlowLight(s, a.glow, a.extra.Mul(finals[a.bone]).Mul(c.World))
 			a.glow.Draw(s)
 		}
 	}

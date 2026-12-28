@@ -123,18 +123,6 @@ func (s *Sky) Draw(r *render.Scene3D, eye render.V3) {
 	s.DrawWeather(r, eye, 0)
 }
 
-// DrawPainted replaces the map's dome and cloud planes with a painted sky.
-func (s *Sky) DrawPainted(r *render.Scene3D, eye render.V3, palette render.M4) {
-	if s == nil || s.Dome == nil || s.DomeTex == nil {
-		return
-	}
-	r.BeginSky()
-	dome := render.Identity()
-	dome[12], dome[13], dome[14] = eye[0], eye[1], eye[2]
-	r.DrawPaintedSky(s.Dome, s.DomeTex, dome, palette)
-	r.EndSky()
-}
-
 // DrawWeather crossfades the field dome into PS107's storm dome (0x539dd8)
 // and keeps the map's scrolling cloud layers visible.
 func (s *Sky) DrawWeather(r *render.Scene3D, eye render.V3, overcast float32) {

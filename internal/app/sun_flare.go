@@ -66,7 +66,7 @@ func (f *sunFlare) update(world *scene.World, eye render.V3, view, projection re
 }
 
 func (a *App) drawSunFlare(width, height int) {
-	if a.wv != nil && (a.wv.weather.blend > .25 || a.wv.painted) {
+	if a.wv != nil && (a.wv.weather.blend > .25) {
 		return
 	}
 

@@ -180,8 +180,6 @@ type PostEffects struct {
 	g         glPost
 	weather   vulkan.Weather
 	hasWeath  bool
-	lights    vulkan.NightLights
-	rays      vulkan.SunRays
 	occlusion bool
 
 	// Dynamic Shadows
@@ -218,13 +216,13 @@ func (e *PostEffects) Delete() {
 // Apply runs the requested effects over the resolved frame in t and clears
 // the requests. It leaves the target bound and the GL state it found.
 func (e *PostEffects) Apply(t *WaterTarget) {
-	weather, lights, rays, occlusion := e.hasWeath, len(e.lights.Lights) > 0, e.rays.Strength > 0, e.occlusion
+	weather, occlusion := e.hasWeath, e.occlusion
 	shadows := e.sunStrength > 0 && e.sunDepth != 0 && e.shadowCamera.Far > 0
 	defer func() {
 		e.sunStrength, e.shadowCamera = 0, vulkan.Weather{}
-		e.hasWeath, e.weather, e.lights, e.rays, e.occlusion = false, vulkan.Weather{}, vulkan.NightLights{}, vulkan.SunRays{}, false
+		e.hasWeath, e.weather, e.occlusion = false, vulkan.Weather{}, false
 	}()
-	if t == nil || e.g.failed || !(weather || lights || rays || occlusion || shadows) {
+	if t == nil || e.g.failed || !(weather || occlusion || shadows) {
 		return
 	}
 	g := &e.g
@@ -257,17 +255,11 @@ func (e *PostEffects) Apply(t *WaterTarget) {
 	if shadows {
 		e.shadowPass(t, w, h)
 	}
-	if lights {
-		e.nightLights(t, w, h)
-	}
 	if weather {
 		e.weatherPass(t, w, h)
 	}
 	if occlusion {
 		e.occlusionPass(t, w, h)
-	}
-	if rays {
-		e.raysPass(t, w, h)
 	}
 
 	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, uint32(draw))
@@ -327,59 +319,4 @@ func (e *PostEffects) occlusionPass(t *WaterTarget, w, h int32) {
 	g.run(p, t, layer.fbo, layer.width, layer.height, nil, false)
 	gl.Uniform1i(p.loc("params_mode"), 1)
 	g.run(p, t, g.output, w, h, layer, false)
-}
-
-func (e *PostEffects) raysPass(t *WaterTarget, w, h int32) {
-	g := &e.g
-	p := g.program("sun rays", shaders.SunRaysFragment)
-	if p == nil {
-		g.failed = true
-		return
-	}
-	g.copyScene(t)
-	r := e.rays
-	layer := g.layer(4)
-	gl.UseProgram(p.id)
-	p.vec4("r_color", [4]float32{r.Color[0], r.Color[1], r.Color[2], float32(w) / float32(h)})
-	p.vec4("r_sun", [4]float32{r.X, r.Y, r.Strength, 0})
-	g.run(p, t, layer.fbo, layer.width, layer.height, nil, false)
-	p.vec4("r_sun", [4]float32{r.X, r.Y, r.Strength, 1})
-	g.run(p, t, g.output, w, h, layer, false)
-}
-
-func (e *PostEffects) nightLights(t *WaterTarget, w, h int32) {
-	g := &e.g
-	p := g.program("night lights", shaders.NightLightsFragment)
-	if p == nil {
-		g.failed = true
-		return
-	}
-	g.copyScene(t)
-	c := e.lights
-	layer := g.layer(2)
-	set := func(l vulkan.NightLight, mode float32) {
-		p.vec4("l_right", [4]float32{c.Right[0], c.Right[1], c.Right[2], c.TanHalfY * float32(w) / float32(h)})
-		p.vec4("l_up", [4]float32{c.Up[0], c.Up[1], c.Up[2], c.TanHalfY})
-		p.vec4("l_forward", [4]float32{c.Forward[0], c.Forward[1], c.Forward[2], c.Near})
-		p.vec4("l_eye", [4]float32{c.Eye[0], c.Eye[1], c.Eye[2], c.Far})
-		p.vec4("l_at", [4]float32{l.Pos[0], l.Pos[1], l.Pos[2], l.Radius})
-		p.vec4("l_color", [4]float32{l.Color[0], l.Color[1], l.Color[2], mode})
-	}
-	gl.UseProgram(p.id)
-	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, layer.fbo)
-	black := [4]float32{}
-	gl.ClearBufferfv(gl.COLOR, 0, &black[0])
-	for _, l := range c.Lights {
-		x, y, rw, rh, ok := lightRect(c, l, layer.width, layer.height)
-		if !ok {
-			continue
-		}
-		gl.Enable(gl.SCISSOR_TEST)
-		gl.Scissor(x, y, rw, rh)
-		set(l, 0)
-		g.run(p, t, layer.fbo, layer.width, layer.height, nil, true)
-	}
-	gl.Disable(gl.SCISSOR_TEST)
-	set(vulkan.NightLight{}, 1)
-	g.run(p, t, g.output, w, h, layer, true)
 }

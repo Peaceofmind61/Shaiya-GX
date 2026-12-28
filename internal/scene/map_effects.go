@@ -82,7 +82,6 @@ func (a *Assets) BuildMapEffectPreview(name string, sequence int) (*Effect, erro
 	if err != nil {
 		return nil, err
 	}
-	x.light = a.emittersLight(lib, x.emitters, true)
 	return x, nil
 }
 
@@ -213,7 +212,6 @@ func (w *World) prepareMapEffects(s *render.Scene3D, include func(*mapEffect) bo
 				continue
 			}
 			instance.SetTransform(placed.world)
-			instance.light = f.assets.emittersLight(f.library, instance.emitters, true)
 			placed.instance = instance
 		}
 		if placed.instance == nil {
@@ -221,18 +219,6 @@ func (w *World) prepareMapEffects(s *render.Scene3D, include func(*mapEffect) bo
 		}
 		f.updates = append(f.updates, EffectUpdate{placed.instance, w.frameDT})
 		f.active = append(f.active, i)
-		if light := placed.instance.light; s.NightGlow > 0 && light.lit() {
-			at := transformPoint(light.offset, placed.world)
-			radius := min(max(placed.radius*1.3, 5), 12)
-			lit := true
-			if ground, ok := w.lightGround(at); ok {
-				radius, lit = groundLight(radius, at[1], ground)
-			}
-			if lit {
-				color := light.color
-				addLight(s, at, color, radius)
-			}
-		}
 	}
 	UpdateEffects(f.updates)
 	clear(f.updates)

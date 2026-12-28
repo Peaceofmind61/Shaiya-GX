@@ -55,11 +55,7 @@ type worldView struct {
 	waterFailed                 bool
 	sunFlare                    sunFlare
 	weather                     weatherView
-	day                         dayView
 	fog                         fogView
-	painted                     bool // this frame uses Better Skies
-	lamps                       []vulkan.NightLight
-	palette                     render.M4
 	mapView                     mapView
 	portrait                    *render.Texture
 	portraitAppearance          scene.Appearance
@@ -961,19 +957,8 @@ func (a *App) drawWorldView(w, h int) {
 	v.weather.update(a.weatherForView(), float32(a.frameDT), eye.Add(forward).Add(render.V3{0, 15, 0}))
 	fogStart, fogEnd := v.world.FogRange(settings.VisualDistance, distanceScale)
 	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, fogStart, fogEnd)
-	// Better Skies lights the whole outdoor map for the time of day.
-	s.DayLight, s.DayLift = [4]float32{}, [4]float32{}
-	v.painted = settings.BetterSkies && v.world.Sky != nil
-	s.NightGlow, s.Lights = 0, s.Lights[:0]
-	if v.painted {
-		sky := v.day.update(float32(a.frameDT))
-		weatherColor = sky.fog(v.weather.blend)
-		v.palette = sky.palette(v.weather.blend, v.day.seconds)
-		s.DayLight, s.DayLift = sky.lighting(v.day.seconds, v.weather.blend)
-		s.NightGlow = sky.lamps * nightLightIntensity
-	}
 	s.FogColor, s.FogStart, s.FogEnd = weatherColor, weatherNear, weatherFar
-	if v.weather.blend > 0 || v.painted {
+	if v.weather.blend > 0 {
 		s.ClearBackground(weatherColor)
 	}
 	underwaterColor, underwater := v.world.UnderwaterFogAt(eye)
@@ -983,9 +968,6 @@ func (a *App) drawWorldView(w, h int) {
 		s.ClearBackground(underwaterColor)
 	}
 	s.LightDir = render.V3{-1, -1, -1}
-	if v.painted {
-		s.LightDir = v.day.current.sun.Norm().Scale(-1)
-	}
 	s.Begin()
 	v.world.Update(float32(a.frameDT))
 	a.vehicle.effectBudget = 2
@@ -1203,35 +1185,15 @@ func (a *App) drawWorldView(w, h int) {
 		if settings.VolumetricFog && v.world.Sky != nil {
 			v.fog.apply(&w, s.View, eye, target, weatherFar, far, float32(a.frameDT))
 			w.Haze = weatherColor
-			if v.painted {
-				w.Sun = v.day.current.sun.Norm()
-			}
 		}
 		s.SetWeather(w)
 	}
 	if settings.DynamicShadows && !underwater {
 		s.SetShadowCamera(cameraWeather(s.View, eye, weatherFar, far))
 	}
-	if !underwater && s.NightGlow > 0.01 {
-		reach := float32(1)
-		if v.painted {
-			reach = v.day.current.lightReach()
-		}
-		v.lamps = render.PickNightLights(v.lamps, s.Lights, eye, render.ViewFrustum(s.View, s.VisibilityProjection()), s.NightGlow, reach)
-		s.SetNightLights(vulkan.NightLights{
-			Right: [3]float32{s.View[0], s.View[4], s.View[8]}, Up: [3]float32{s.View[1], s.View[5], s.View[9]},
-			Forward: [3]float32{s.View[2], s.View[6], s.View[10]}, Eye: eye,
-			TanHalfY: float32(math.Tan(float64(nativeWorldFOV) / 2)), Near: .1, Far: far, Lights: v.lamps,
-		})
-	}
-	s.NightGlow, s.Lights = 0, s.Lights[:0]
-	if !underwater && v.painted && settings.BetterIllumination {
-		s.SetSunRays(v.day.current.sunRays(s.View, w, h, nativeWorldFOV, v.weather.blend))
-	}
 	s.WaterReflection = nil
 	s.WaterBelow = false
 	s.SetTerrainHalo(nil, render.V3{})
-	s.DayLight, s.DayLift = [4]float32{}, [4]float32{}
 	s.End()
 	s.ClearSun()
 	v.sunFlare.update(v.world, eye, s.View, s.SkyProj, far, float32(a.frameDT), v.world.Sky != nil)
@@ -1251,11 +1213,7 @@ func (a *App) drawSky(eye render.V3) {
 	if v.world.Sky == nil {
 		return
 	}
-	if v.painted {
-		v.world.Sky.DrawPainted(s, eye, v.palette)
-	} else {
-		v.world.Sky.DrawWeather(s, eye, v.weather.blend)
-	}
+	v.world.Sky.DrawWeather(s, eye, v.weather.blend)
 }
 
 func (a *App) drawWorldContents(eye render.V3, underwater bool) {

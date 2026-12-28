@@ -199,8 +199,6 @@ var configFields = func() []iniField {
 		boolField("GX", "DYNAMIC_SHADOWS", func(s *ui.ClientSettings) *bool { return &s.DynamicShadows }, false),
 		boolField("GX", "AMBIENT_OCCLUSION", func(s *ui.ClientSettings) *bool { return &s.AmbientOcclusion }, false),
 		boolField("GX", "VOLUMETRIC_FOG", func(s *ui.ClientSettings) *bool { return &s.VolumetricFog }, false),
-		boolField("GX", "BETTER_ILLUMINATION", func(s *ui.ClientSettings) *bool { return &s.BetterIllumination }, false),
-		boolField("GX", "BETTER_SKIES", func(s *ui.ClientSettings) *bool { return &s.BetterSkies }, false),
 		boolField("GX", "BETTER_WEATHER", func(s *ui.ClientSettings) *bool { return &s.BetterWeather }, false),
 		boolField("GX", "RICH_TERRAIN", func(s *ui.ClientSettings) *bool { return &s.RichTerrain }, false),
 		boolField("GX", "OTHER_COSTUMES", func(s *ui.ClientSettings) *bool { return &s.OtherCostumes }, true),

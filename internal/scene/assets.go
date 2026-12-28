@@ -73,7 +73,6 @@ type Assets struct {
 	groundModels         [4]*GroundModel
 	groundAttempted      [4]bool
 	effectTemplates      map[string]*effectTemplate
-	lightTints           map[string][3]float32
 	effectMeshes         map[string]*effectGeometry
 	effectOrder          []string
 	mapEffectFile        string

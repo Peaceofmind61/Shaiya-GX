@@ -14,8 +14,6 @@ layout(set = 0, binding = 8, std140) uniform SceneUniforms {
     mat4 projector;
     mat4 sunMatrix;
     vec4 sunParams; // x: capturing depth, y: shadow strength, z: bias, w: realistic water or rich terrain
-    vec4 dayLight; // Better Skies: rgb light on the scenery, w: on
-    vec4 dayLift;  // rgb ambient fill, w: aurora colour phase
 } gx;
 
 #ifdef GX_INSTANCED
@@ -50,7 +48,3 @@ layout(location=12) in mat4 instanceWorldViewProjection;
 #define waterBelow gx.waterFlags.z
 #define waterViewport gx.reflectionViewport
 
-// The scenery under the chosen time of day.
-vec3 daylight(vec3 c) {
- return gx.dayLight.w > 0.0 ? c*gx.dayLight.rgb + gx.dayLift.rgb*(1.0 - clamp(c, 0.0, 1.0)) : c;
-}

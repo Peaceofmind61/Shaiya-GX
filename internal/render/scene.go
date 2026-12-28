@@ -22,8 +22,6 @@ type Scene3D struct {
 	HideWeaponEffects    bool
 	held                 heldEffects
 	// NightGlow is how strongly effects light their surroundings; zero is off.
-	NightGlow           float32
-	Lights              []vulkan.NightLight
 	ReverseDepth        bool
 	cameraView          M4
 	cameraEye           V3
@@ -36,24 +34,23 @@ type Scene3D struct {
 	LightDir            V3
 	// Realistic Water: depth of the water per terrain sample over the map span.
 
-	DayLight, DayLift [4]float32 // Better Skies; zero leaves the art as it is
-	RichTerrain       bool       // relief, variation and cleaner blends on the ground
-	SunMatrix         M4
-	SunStrength       float32
-	sunCapture        bool
-	actorDepth        int
-	sunBias           float32
-	Ambient           float32
-	CharacterAmbient  float32 // optional UI preview fill; zero keeps native character lighting
-	FogColor          V3
-	FogStart, FogEnd  float32
-	ClipPlane         [4]float32 // world-space half-plane; zero disables clipping
-	CullProjection    M4         // optional cropped reflection frustum
-	WaterReflection   *WaterTarget
-	WaterNormals      [2]*Texture
-	WaterTime         float32
-	WaterBelow        bool
-	waterBackground   *Texture
+	RichTerrain      bool // relief, variation and cleaner blends on the ground
+	SunMatrix        M4
+	SunStrength      float32
+	sunCapture       bool
+	actorDepth       int
+	sunBias          float32
+	Ambient          float32
+	CharacterAmbient float32 // optional UI preview fill; zero keeps native character lighting
+	FogColor         V3
+	FogStart, FogEnd float32
+	ClipPlane        [4]float32 // world-space half-plane; zero disables clipping
+	CullProjection   M4         // optional cropped reflection frustum
+	WaterReflection  *WaterTarget
+	WaterNormals     [2]*Texture
+	WaterTime        float32
+	WaterBelow       bool
+	waterBackground  *Texture
 	sceneGL
 	sceneVulkan
 }
@@ -76,24 +73,6 @@ func (s *Scene3D) SetWeather(w vulkan.Weather) {
 		s.vulkanFrame.SetWeather(w)
 	} else if gl.Active() {
 		s.Post.weather, s.Post.hasWeath = w, w.Kind > 0 || w.Fog > 0
-	}
-}
-
-// SetNightLights forwards the frame's effect lights.
-func (s *Scene3D) SetNightLights(l vulkan.NightLights) {
-	if s.vulkanFrame != nil {
-		s.vulkanFrame.SetNightLights(l)
-	} else if gl.Active() {
-		s.Post.lights = l
-	}
-}
-
-// SetSunRays forwards the frame's light shafts.
-func (s *Scene3D) SetSunRays(r vulkan.SunRays) {
-	if s.vulkanFrame != nil {
-		s.vulkanFrame.SetSunRays(r)
-	} else if gl.Active() {
-		s.Post.rays = r
 	}
 }
 
@@ -243,17 +222,6 @@ func (s *Scene3D) EndSky() {
 	s.projection = s.depthProjection(s.Proj)
 
 	s.vulkanRaster.DepthTest, s.vulkanRaster.DepthWrite = true, true
-}
-
-// DrawPaintedSky draws the sky dome from a palette instead of its texture.
-func (s *Scene3D) DrawPaintedSky(m *Mesh, t *Texture, world, palette M4) {
-	if gl.Active() {
-		s.drawPaintedSkyGL(m, world, palette)
-		return
-	}
-	style := vulkanSceneStyle{mode: 14, projector: palette}
-	style.textures[0] = t
-	s.queueVulkan(m, world, style)
 }
 
 // DrawUnlit draws texture * (1,1,1,alpha) with alpha blending.
