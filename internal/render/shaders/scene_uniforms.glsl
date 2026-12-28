@@ -12,7 +12,6 @@ layout(set = 0, binding = 8, std140) uniform SceneUniforms {
     ivec4 waterFlags;
     vec4 reflectionViewport;
     mat4 projector;
-    vec4 sunParams; // w: rich terrain
 } gx;
 
 #ifdef GX_INSTANCED

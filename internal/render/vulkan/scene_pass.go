@@ -30,7 +30,6 @@ type SceneUniforms struct {
 	WaterFlags                            [4]int32
 	ReflectionViewport                    [4]float32
 	Projector                             [16]float32
-	SunParams                             [4]float32
 }
 
 type MeshBlend uint8

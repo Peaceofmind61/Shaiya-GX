@@ -1139,7 +1139,6 @@ func (a *App) drawWorldView(w, h int) {
 	}
 	// Water Surface Effect controls reflection/refraction, not water visibility.
 	if surfaceVisible {
-		// Water takes ripples from the shader's curtains but no snow or wetness.
 		v.world.DrawVisibleWater(s)
 	}
 	beforeVANI := render.DrawCalls()

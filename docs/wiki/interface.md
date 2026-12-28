@@ -287,61 +287,6 @@ owner such as fireworks or NPC quest markers. Checked Cape/Helmet boxes mean vis
 stored hide flags remain compatible with existing settings. Changes preview live, Cancel restores them, Reset restores defaults, and OK
 persists them. Opening Options remains nonmodal.
 
-The **GX Effects** button of the options window opens the custom graphics, all
-off by default: Dynamic Shadows, Realistic Water, Ambient Occlusion, Rich
-Terrain, Better Weather, Better Skies, Volumetric Fog, Better Illumination,
-Dungeon Environments and Wind. Wind sways tree crowns, cut-out foliage and grass
-slightly, and faster and stronger in storms.
-
-Better Skies paints outdoor skies and lights the map for morning, midday, afternoon,
-sunset, dusk or night, following the computer's clock. Game masters can pick one
-with `/day 1` to `/day 7`; `/day 0` follows the clock again. `/day 7` shows the aurora, a night sky of
-northern lights that the clock never picks. Folding ribbons and patches of
-emerald, turquoise and blue move over a sky with a faint galaxy, with
-fine vertical rays and thin clouds lit from above. As their colour shifts from
-green to blue, it subtly tints the landscape. A badge at the lower left of the minimap shows the
-time of day in force. At night, and faintly at dusk, map effects and weapon
-enchantments light their surroundings with their own colour. Dust, smoke, steam,
-fog and mist map effects do not. At full night their lights reach 16% farther and
-cast 24% more light. Skill and monster effects do not. Character selection is a
-map and takes these effects too; the login, server and creation screens keep
-the original look.
-
-**Dungeon Environments** keeps dungeons dim and cool, whatever the hour: map
-effects, weapon enchantments and a soft light over your character light the way.
-With it on, dungeon lights use the same short pool and glow as the wall
-torches, and mist and steam screens do not cast light. With it off, map effects
-keep their original brightness.
-
-Volumetric Fog lays a light mist over the distance on outdoor maps, drifting
-slowly; it takes the colour of the map's fog or painted sky.
-
-Better Illumination needs Better Skies: it casts shafts of light from the
-painted sun or moon, cut by trees, buildings and characters.
-
-Better Weather replaces the rain and snow particles with curtains drawn by a
-shader that scenery hides. Rain wets the ground, leaves puddles and ripples and
-brings lightning; snow settles on the ground and roofs and melts afterwards.
-
-Realistic Water (off by default) colours the water by its depth, keeping each
-map's own hue, with moving ripples, a clear shoreline, the sun's glint and, with
-Water Surface on, the reflection.
-
-Ambient Occlusion (off by default) darkens creases and the foot of objects on
-the login, character and world screens, not the interface. Characters and mobs
-receive much less of it than the scenery. It is computed at half resolution.
-
-Rich Terrain (off by default) redraws the ground from its own textures: sharper
-at shallow angles, with large-scale variation that hides tiling, relief near the
-camera and layers that meet along their detail.
-
-Dynamic Shadows (off by default) casts shadows from the sun over outdoor maps:
-map objects, characters and monsters cast them; the ground, objects and actors
-receive them. On actors, the shadow dims direct sunlight while keeping ambient
-light. It covers 120 units around the player and replaces Own and Other
-Shadows while active. Dungeons keep the original shadows. It needs about 100
-MiB of extra video memory and some frame time.
-
 Other Shadows uses the batched ground blob for visible remote players,
 NPCs and monsters. Own Shadows controls the local silhouette. Remote
 player capes stop rendering and simulating beyond 30 camera units.

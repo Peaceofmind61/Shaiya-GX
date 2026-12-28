@@ -29,7 +29,7 @@ are on at every GM login, and so is turbo.
 
 With `GX_TESTER_ROLE=1` in the server's `.local/runtime.env`, a normal account
 (`Admin=0`) with `AdminLevel=1` is a tester. It may use `/set level|money|kill`,
-`/getitem`, `/cmove`, `/cure`, `/turbo`, `/iclear`, `/weather`, the client's `/day`,
+`/getitem`, `/cmove`, `/cure`, `/turbo`, `/iclear`, `/weather`,
 `/camlimit` and map click travel. Attribute and point variants of `/set` and every command that
 affects other players stay GM only. The client announces the role on entering
 the world. The role is off by default.
