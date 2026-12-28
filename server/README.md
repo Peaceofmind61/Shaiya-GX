@@ -2,7 +2,7 @@
 
 The integrated server component of [Shaiya GX](../README.md), formerly Rapture. This directory is part of the parent GX repository and Go module; it is not a separate project or submodule.
 
-**GX Server** is terminal-only. Run `build/gx_console[.exe]` and enter `start server` / `shutdown server`. Closing the console leaves login/world running.
+**GX Server** is terminal-only. Run `build/gx_console[.exe]` and enter `start` / `stop`. Closing the console leaves login/world running.
 
 From the GX root:
 

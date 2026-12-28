@@ -7,7 +7,7 @@ standalone Rapture repository is retired after migration.
 
 ## Terminal console
 
-Run `build/gx_console[.exe]` in a terminal. Portable packages also provide `Start GX Server.sh` and `Start GX Server.bat` for their respective platforms. Enter `start server` or `shutdown server`. Closing the console leaves login/world detached. Use one console per installation at a time.
+Run `build/gx_console[.exe]` in a terminal. Portable packages also provide `Start GX Server.sh` and `Start GX Server.bat` for their respective platforms. Enter `start` or `stop`. Closing the console leaves login/world detached. Use one console per installation at a time.
 
 Alternatively run `build/gx_login[.exe]` and `build/gx_world[.exe]` directly and manage those process lifetimes yourself. Each binary finds `data/` relative to its executable when no data/database overrides are provided, so launching from another working directory works. Do not mix binaries from different versions.
 

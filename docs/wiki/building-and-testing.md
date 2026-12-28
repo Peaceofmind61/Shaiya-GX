@@ -75,7 +75,7 @@ when the Khronos validation layer is installed. Older `API` and
 when saving it.
 
 GX Server's terminal console, login and world services are built with CGO=0.
-Run `build/gx_console[.exe]` and enter `start server` or `shutdown server`.
+Run `build/gx_console[.exe]` and enter `start` or `stop`.
 Closing the console leaves services running.
 
 ## Local verification

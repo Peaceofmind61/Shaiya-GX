@@ -26,7 +26,7 @@ Shaiya GX Portable/
 
 Start the server with `Server/Start GX Server.bat` on Windows or
 `Server/Start GX Server.sh` on Linux,
-then enter `start server` in the console. Open the client for your system in `Client/`.
+then enter `start` in the console. Open the client for your system in `Client/`.
 Keep `Client/data/` beside the clients.
 
 **Latest binary update: [GitHub Releases](https://github.com/Spelunkern/Shaiya-GX/releases/latest).**

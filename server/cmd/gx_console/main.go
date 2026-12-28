@@ -1,5 +1,5 @@
 // Command gx_console starts and stops gx_login and gx_world
-// from a plain terminal prompt: "start server" and "shutdown server".
+// from a plain terminal prompt: "start" and "stop".
 package main
 
 import (
@@ -32,7 +32,7 @@ func main() {
 	}
 	fmt.Println("GX Server Console")
 	status()
-	fmt.Println(`Commands: "start server" | "shutdown server"`)
+	fmt.Println(`Commands: "start" | "stop"`)
 	input := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("> ")
@@ -40,20 +40,20 @@ func main() {
 			return
 		}
 		switch strings.ToLower(strings.TrimSpace(input.Text())) {
-		case "start server":
+		case "start":
 			if err := control.StartAll(); err != nil {
 				fmt.Printf("error -- %v\n", err)
 			} else {
 				fmt.Println("server started")
 			}
 			status()
-		case "shutdown server":
+		case "stop":
 			control.StopAll()
 			fmt.Println("server stopped")
 			status()
 		case "":
 		default:
-			fmt.Println(`unknown command. Use "start server" or "shutdown server".`)
+			fmt.Println(`unknown command. Use "start" or "stop".`)
 		}
 	}
 }

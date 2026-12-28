@@ -75,7 +75,7 @@ identity, not merely a process name. Native Windows execution was not part of th
 local Linux modernization validation.
 
 Closing the console leaves detached login/world running. Use the
-`shutdown server` command to stop those cores. Unexpected process termination does
+`stop` command to stop those cores. Unexpected process termination does
 not run cleanup; OS locks release and SQLite WAL recovery handles committed work.
 
 ## State ownership and concurrency

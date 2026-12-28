@@ -43,14 +43,14 @@ gx_server_start()
         echo 'GX Server is already running.'
         return 0
     fi
-    result=$(gx_server_run 'start server') || return 1
+    result=$(gx_server_run 'start') || return 1
     printf '%s\n' "$result"
     printf '%s\n' "$result" | grep -q '^login: ON | world: ON$'
 }
 
 gx_server_stop()
 {
-    result=$(gx_server_run 'shutdown server') || return 1
+    result=$(gx_server_run 'stop') || return 1
     printf '%s\n' "$result"
     printf '%s\n' "$result" | grep -q '^login: OFF | world: OFF$'
 }

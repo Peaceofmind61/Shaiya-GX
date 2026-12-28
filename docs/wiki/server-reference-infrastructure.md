@@ -93,7 +93,7 @@ Terminal start/shutdown controls plus local account and TLS administration comma
 [server/cmd/gx_console/main.go](../../server/cmd/gx_console/main.go#L1)
 
 Command gx_console starts and stops gx_login and gx_world
-from a plain terminal prompt: "start server" and "shutdown server".
+from a plain terminal prompt: "start" and "stop".
 
 Direct GX dependencies: `server/internal/admin`, `server/internal/control`.
 
