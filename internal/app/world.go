@@ -265,6 +265,7 @@ func (a *App) enterWorld() {
 	a.rosterPet = petActor{}
 	a.rosterWings, a.rosterAura = wingActor{}, auraActor{}
 	a.loadLocalActions()
+	a.preloadBuffArt()
 }
 
 func (v *worldView) target() render.V3 {

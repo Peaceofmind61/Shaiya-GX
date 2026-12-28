@@ -28,6 +28,19 @@ func (b buffBadge) seconds(now float64) uint32 {
 	return uint32(max(0, math.Ceil(b.until-now)))
 }
 
+// preloadBuffArt reads the skill data and icon sheets while the map loads, so
+// the first buff or debuff does not stall a frame on weak hardware.
+func (a *App) preloadBuffArt() {
+	if a.arc == nil || a.assets == nil {
+		return
+	}
+	a.loadSkills()
+	for _, icon := range []uint16{1, 1001, 2001} { // the three sheets
+		file, _, _ := ui.SkillIcon(icon)
+		a.assets.Texture("interface/" + file)
+	}
+}
+
 // Only authoritative application/snapshot packets start display timers. A
 // refresh keeps its instance slot; elapsed timers do not mutate game.State.
 func (a *App) confirmedBuffs(op proto.Opcode) {
