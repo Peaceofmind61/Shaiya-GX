@@ -46,6 +46,7 @@ type GameMenu struct {
 	// Running is the API in use; the Graphics API box shows it while the INI says Auto.
 	Running                    platform.RendererPreference
 	RendererNotice             bool // the graphics API was changed; the game must restart
+	System                     []SystemLine
 	FixedFullscreen            bool // fullscreen keeps the desktop resolution
 	Compatibility              bool // OpenGL 3.3: only the GX Effects in Supported are available
 	Supported                  EffectSupport
@@ -415,7 +416,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		values := []*int{&m.Settings.Glow, &m.Settings.Brightness, &m.Settings.Details, &m.Settings.VisualDistance}
 		limits := []int{2, 4, 2, 2}
 		for i, p := range values {
-			sy := 184 + graphicsShift + i*50
+			sy := sliderY0 + i*sliderPitch
 			if in.Pressed && in.MouseX >= x+27 && in.MouseX <= x+283 && in.MouseY >= y+sy-14 && in.MouseY < y+sy+14 {
 				m.dragSlider = i
 			}
@@ -518,7 +519,7 @@ func (m *GameMenu) checks() []menuCheck {
 		// Etc. Option rows of tools/patch_option_graphic.py: two options per
 		// row, every 24 px from 404.
 		const left, right = 35, 156
-		row := func(i int) int { return 404 + graphicsShift + 22*i }
+		row := func(i int) int { return etcRowY0 + 22*i }
 		return []menuCheck{
 			{left, row(0), &s.Shadows}, {right, row(0), &s.OtherShadows},
 			{left, row(1), &s.HideCloak}, {right, row(1), &s.HideOtherCloak},
@@ -574,7 +575,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 	case MenuGraphics:
 		for i, v := range []int{m.Settings.Glow, m.Settings.Brightness, m.Settings.Details, m.Settings.VisualDistance} {
 			limit := []int{2, 4, 2, 2}[i]
-			knob(35, 184+graphicsShift+i*50, float64(v)/float64(limit), 240)
+			knob(35, sliderY0+i*sliderPitch, float64(v)/float64(limit), 240)
 		}
 		modeLabel := m.Settings.DisplayMode.Label()
 		if modeLabel == "" || m.desktopResolution() {
@@ -590,6 +591,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 		}
 		f.Draw(s, apiLabel, x+apiBoxX+4, y+apiRowY, white, 61)
 		m.api.button.Draw(s)
+		m.drawSystemLines(s, f, x, y)
 		if m.DisplayError != "" {
 			f.Draw(s, m.DisplayError, x+16, y+displayErrorY, RGBColor(0xffa080), 130)
 		}
@@ -664,4 +666,32 @@ func (m *GameMenu) updateBinding(in *platform.Input, x, y int) bool {
 		}
 	}
 	return false
+}
+
+// SystemLine is one centred line of the Display panel, after an optional logo.
+type SystemLine struct {
+	Icon *render.Texture
+	Text string
+}
+
+func (m *GameMenu) drawSystemLines(s render.QuadDrawer, f *Font, x, y int) {
+	const gap, size = 4, 12
+	grey := RGBColor(0xc8c6bc)
+	width, _ := m.Size()
+	for i, line := range m.System {
+		icon := 0
+		if line.Icon != nil && line.Icon.H > 0 {
+			icon = max(1, (line.Icon.W*size+line.Icon.H/2)/line.Icon.H)
+		}
+		total := f.Width(line.Text)
+		if icon > 0 {
+			total += icon + gap
+		}
+		lx, ly := x+(width-total)/2, y+systemLineY+i*systemLineStep
+		if icon > 0 {
+			s.Draw(line.Icon, float32(lx), float32(ly+1), float32(icon), size, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
+			lx += icon + gap
+		}
+		f.Draw(s, line.Text, lx, ly, grey, 0)
+	}
 }

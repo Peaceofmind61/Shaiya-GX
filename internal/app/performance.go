@@ -107,7 +107,7 @@ func (a *App) drawPerformance(w int) {
 		a.font.DrawOutlined(a.sprites, span.text, x, 3, span.color)
 		x += a.font.Width(span.text)
 	}
-	a.drawSystemInfo(w, 3+15)
+	a.drawPing(w, 3+15)
 }
 
 type performanceSpan struct {

@@ -10,10 +10,10 @@ import (
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
-// System icons are the brand logos in data/interface/icon/system/, drawn at text height.
-const systemIconSize = 13
+// System icons are the brand logos in data/interface/icon/system/.
 
 const (
 	iconNone = iota - 1
@@ -73,6 +73,7 @@ func cleanCPUName(name string) string {
 	return strings.TrimSpace(name)
 }
 
+// detectSystemInfo lists OS, CPU, GPU and RAM, one item each.
 func detectSystemInfo(ramTotal uint64, adapter systemInfoItem) []systemInfoItem {
 	cpu := cleanCPUName(platform.CPUModel())
 	items := []systemInfoItem{{osIcon(runtime.GOOS), platform.OSName()}}
@@ -80,6 +81,8 @@ func detectSystemInfo(ramTotal uint64, adapter systemInfoItem) []systemInfoItem 
 		items = append(items, systemInfoItem{vendorIcon(cpu), cpu})
 	}
 	if adapter.text != "" {
+		// OpenGL appends the bus and instruction set to the adapter's name.
+		adapter.text, _, _ = strings.Cut(adapter.text, "/")
 		items = append(items, adapter)
 	}
 	if ramTotal > 0 {
@@ -88,8 +91,9 @@ func detectSystemInfo(ramTotal uint64, adapter systemInfoItem) []systemInfoItem 
 	return items
 }
 
-// drawSystemInfo draws OS, CPU, GPU and RAM centered under the metrics line.
-func (a *App) drawSystemInfo(w, y int) {
+// fillSystemLines hands the Graphic Option its system lines, with the API in
+// use beside the RAM.
+func (a *App) fillSystemLines() {
 	p := &a.performance
 	if p.system == nil {
 		ram := p.ramTotal
@@ -97,44 +101,29 @@ func (a *App) drawSystemInfo(w, y int) {
 			ram, _ = platform.TotalMemoryBytes()
 		}
 		p.system = detectSystemInfo(ram, p.adapter)
-		p.system = append(p.system, systemInfoItem{iconNone, a.graphicsAPI()})
+		if last := &p.system[len(p.system)-1]; ram > 0 {
+			last.text += " | " + a.graphicsAPI()
+		} else {
+			p.system = append(p.system, systemInfoItem{iconNone, a.graphicsAPI()})
+		}
 		for i, name := range systemIconFiles {
 			p.systemIcons[i] = a.systemIconTexture(name)
 		}
 	}
-	const gap = 3
-	separator := " | "
-	width := 0
-	for i, item := range p.system {
-		if i > 0 {
-			width += a.font.Width(separator)
-		}
-		if a.systemIcon(item.icon) != nil {
-			width += a.systemIconWidth(item.icon) + gap
-		}
-		width += a.font.Width(item.text)
+	a.gameMenu.System = a.gameMenu.System[:0]
+	for _, item := range p.system {
+		a.gameMenu.System = append(a.gameMenu.System, ui.SystemLine{Icon: a.systemIcon(item.icon), Text: item.text})
 	}
-	ping, pingColor := a.pingReading()
-	if ping != "" {
-		width += a.font.Width(separator) + max(a.font.Width(pingSlot), a.font.Width(ping))
+}
+
+// drawPing centers the ping under the metrics line.
+func (a *App) drawPing(w, y int) {
+	ping, color := a.pingReading()
+	if ping == "" {
+		return
 	}
-	x := max(2, (w-width)/2)
-	for i, item := range p.system {
-		if i > 0 {
-			a.font.DrawOutlined(a.sprites, separator, x, y, performanceNeutral)
-			x += a.font.Width(separator)
-		}
-		if a.systemIcon(item.icon) != nil {
-			a.drawSystemIcon(item.icon, x, y)
-			x += a.systemIconWidth(item.icon) + gap
-		}
-		a.font.DrawOutlined(a.sprites, item.text, x, y, performanceNeutral)
-		x += a.font.Width(item.text)
-	}
-	if ping != "" {
-		a.font.DrawOutlined(a.sprites, separator, x, y, performanceNeutral)
-		a.font.DrawOutlined(a.sprites, ping, x+a.font.Width(separator), y, pingColor)
-	}
+	x := max(2, (w-max(a.font.Width(pingSlot), a.font.Width(ping)))/2)
+	a.font.DrawOutlined(a.sprites, ping, x, y, color)
 }
 
 func (a *App) systemIconTexture(name string) *render.Texture {
@@ -154,28 +143,9 @@ func (a *App) systemIconTexture(name string) *render.Texture {
 	return texture
 }
 
-func (a *App) drawSystemIcon(icon, x, y int) {
-	t := a.systemIcon(icon)
-	u0, u1 := float32(0), float32(1)
-	w, s := float32(a.systemIconWidth(icon)), float32(systemIconSize)
-	for _, o := range [][2]float32{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
-		a.sprites.Draw(t, float32(x)+o[0], float32(y)+o[1], w, s, u0, 0, u1, 1, [4]float32{0, 0, 0, .85})
-	}
-	a.sprites.Draw(t, float32(x), float32(y), w, s, u0, 0, u1, 1, [4]float32{1, 1, 1, .95})
-}
-
 func (a *App) systemIcon(icon int) *render.Texture {
 	if icon < 0 || icon >= systemIconCount {
 		return nil
 	}
 	return a.performance.systemIcons[icon]
-}
-
-// systemIconWidth keeps the logo's aspect ratio at text height.
-func (a *App) systemIconWidth(icon int) int {
-	t := a.systemIcon(icon)
-	if t == nil || t.H == 0 {
-		return 0
-	}
-	return max(1, (t.W*systemIconSize+t.H/2)/t.H)
 }

@@ -518,6 +518,7 @@ func (a *App) drawCharacters(w, h int) {
 	}
 	if a.menuOpen && a.gameMenu != nil {
 		if !a.menuDrawn { // outside the world it stays above everything
+			a.fillSystemLines()
 			a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
 		}
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)
