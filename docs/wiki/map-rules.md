@@ -153,8 +153,8 @@ changes. Compatible clients render PS107 precipitation resources, a gray rain
 fog or snow fog, the storm sky and scrolling clouds.
 
 A GM can preview rain with `/weather 1` and snow with `/weather 2` for ten
-minutes in their own session. `/weather 0` returns that session to scheduled
-weather immediately. See the [GM command list](gm-commands.md).
+minutes in their own session. `/weather 0` clears that session's sky for ten
+minutes, scheduled weather included. See the [GM command list](gm-commands.md).
 
 ## Experience curve
 

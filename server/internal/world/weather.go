@@ -52,14 +52,13 @@ func (s *Session) gmWeather(args []string) error {
 	}
 	now := time.Now()
 	s.weatherOverride = args[0][0] - '0'
-	if s.weatherOverride == proto.WeatherClear {
-		s.weatherOverrideUntil = time.Time{}
-		s.updateWeather(now, true)
-		s.gmReply("GM: local weather preview cleared.")
-		return nil
-	}
+	// Clear is an override too: a natural episode never outlasts it.
 	s.weatherOverrideUntil = now.Add(weatherDuration)
 	s.updateWeather(now, true)
+	if s.weatherOverride == proto.WeatherClear {
+		s.gmReply("GM: local weather cleared for 10 minutes.")
+		return nil
+	}
 	s.gmReply("GM: local weather enabled for 10 minutes.")
 	return nil
 }
