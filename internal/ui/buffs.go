@@ -2,25 +2,35 @@ package ui
 
 import "fmt"
 
-// BuffLayout keeps separate movable positive/negative effect strips. Native
-// icons are 32px; the 6px gap follows Phoenix, duration bars follow 0x4a2fa0.
-type BuffLayout struct{ Position [2]WindowPosition }
+// Buffs and debuffs share one movable strip of up to BuffLines rows. The limit
+// is visual only: effects beyond it stay active.
+const (
+	BuffColumns = 8
+	BuffLines   = 4
+)
 
-func (b *BuffLayout) Rect(w, h, group, count int) (x, y, width, height int) {
-	columns := max(1, min(10, w/38))
-	width = max(32, min(max(1, count), columns)*38-6)
-	height = max(37, ((max(1, count)+columns-1)/columns)*44-7)
+// BuffLayout places the strip. Native icons are 32px; the 6px gap follows
+// Phoenix, duration bars follow 0x4a2fa0.
+type BuffLayout struct{ Position WindowPosition }
+
+func (b *BuffLayout) Rect(w, h, count int) (x, y, width, height int) {
+	columns := max(1, min(BuffColumns, w/38))
+	count = max(1, min(count, BuffColumns*BuffLines))
+	width = max(32, min(count, columns)*38-6)
+	height = max(37, ((count+columns-1)/columns)*44-7)
 	dx := max(0, min(w/2+128, w-width))
-	returnOrigin := b.Position[group]
-	x, y = returnOrigin.Origin(w, h, width, height, dx, 60+group*48)
+	x, y = b.Position.Origin(w, h, width, height, dx, 60)
 	return
 }
-func (b *BuffLayout) Slot(w, h, group, index, count int) (int, int) {
-	x, y, _, _ := b.Rect(w, h, group, count)
-	columns := max(1, min(10, w/38))
+func (b *BuffLayout) Slot(w, h, index, count int) (int, int) {
+	x, y, _, _ := b.Rect(w, h, count)
+	columns := max(1, min(BuffColumns, w/38))
 	return x + (index%columns)*38, y + (index/columns)*44
 }
-func BuffSlot(w, index int) (int, int) { b := BuffLayout{}; return b.Slot(w, 768, 0, index, 32) }
+func BuffSlot(w, index int) (int, int) {
+	b := BuffLayout{}
+	return b.Slot(w, 768, index, BuffColumns*BuffLines)
+}
 func BuffHit(w, count, mx, my int) int {
 	for i := 0; i < count; i++ {
 		x, y := BuffSlot(w, i)

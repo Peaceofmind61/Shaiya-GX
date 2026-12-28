@@ -463,13 +463,10 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	for group, count := range a.buffCounts() {
-		if count == 0 {
-			continue
-		}
-		x, y, width, height := a.buffLayout.Rect(w, h, group, count)
+	if count := len(a.buffOrder()); count > 0 {
+		x, y, width, height := a.buffLayout.Rect(w, h, count)
 		if pointInside(in, x, y, width, height) {
-			a.windowDrag = windowDrag{position: &a.buffLayout.Position[group], offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: width, height: height}
+			a.windowDrag = windowDrag{position: &a.buffLayout.Position, offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: width, height: height}
 			if i := a.buffHit(w, h, in.MouseX, in.MouseY); i >= 0 && a.buffs.rows[i].buff.Skill == warehouseCallSkill {
 				a.windowDrag.pressX, a.windowDrag.pressY = in.MouseX, in.MouseY
 				instance := a.buffs.rows[i].buff.Instance
@@ -565,7 +562,7 @@ func (a *App) finishWindowDrag() {
 	}
 }
 func (a *App) layoutPositions() map[string]*ui.WindowPosition {
-	out := map[string]*ui.WindowPosition{"quick_potions": &a.quickPotions.Position, "revolver": &a.revolver.Position, "buffs": &a.buffLayout.Position[0], "debuffs": &a.buffLayout.Position[1]}
+	out := map[string]*ui.WindowPosition{"quick_potions": &a.quickPotions.Position, "revolver": &a.revolver.Position, "buffs": &a.buffLayout.Position}
 	if a.hud != nil {
 		out["portrait_hud"] = &a.hud.Position
 		out["target_hud"] = &a.hud.TargetPosition

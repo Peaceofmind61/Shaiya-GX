@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
@@ -91,8 +92,8 @@ func (a *App) updateBuffs(in *platform.Input, w, h int) bool {
 func (a *App) drawBuffs(w, h int) {
 	for i, b := range a.buffs.rows {
 		x, y := a.buffSlot(w, h, i)
-		if y >= h {
-			break
+		if x < 0 || y >= h {
+			continue
 		}
 		if file, uv, ok := ui.SkillIcon(b.def.Icon); ok {
 			if tex := a.assets.Texture("interface/" + file); tex != nil {
@@ -149,22 +150,29 @@ func buffGroup(b buffBadge) int {
 	}
 	return 0
 }
-func (a *App) buffCounts() (counts [2]int) {
-	for _, b := range a.buffs.rows {
-		counts[buffGroup(b)]++
+
+// buffOrder lists the rows shown on the strip, debuffs always after buffs.
+// When they overflow it, the latest buffs are left out so debuffs stay visible.
+func (a *App) buffOrder() []int {
+	var groups [2][]int
+	for i, b := range a.buffs.rows {
+		g := buffGroup(b)
+		groups[g] = append(groups[g], i)
 	}
-	return
+	const limit = ui.BuffColumns * ui.BuffLines
+	debuffs := groups[1][:min(len(groups[1]), limit)]
+	buffs := groups[0][:min(len(groups[0]), limit-len(debuffs))]
+	return append(buffs, debuffs...)
 }
+
+// buffSlot places a row; one left off the strip lands off screen.
 func (a *App) buffSlot(w, h, index int) (int, int) {
-	counts := a.buffCounts()
-	group := buffGroup(a.buffs.rows[index])
-	slot := 0
-	for i := 0; i < index; i++ {
-		if buffGroup(a.buffs.rows[i]) == group {
-			slot++
-		}
+	order := a.buffOrder()
+	slot := slices.Index(order, index)
+	if slot < 0 {
+		return -1000, -1000
 	}
-	return a.buffLayout.Slot(w, h, group, slot, counts[group])
+	return a.buffLayout.Slot(w, h, slot, len(order))
 }
 func (a *App) buffHit(w, h, mx, my int) int {
 	for i := range a.buffs.rows {
