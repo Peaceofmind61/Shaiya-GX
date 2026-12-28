@@ -364,6 +364,9 @@ func (a *App) Preview(name string) error {
 		a.factionStage = scene.LoadFactionStage(a.assets)
 		a.factionStage.Pick(0)
 		a.factionStage.Update(1.6)
+	case "splash":
+		a.ShowSplash()
+		a.splash.elapsed = splashFadeIn
 	case "login":
 		a.login.ID.Text, a.login.Password.Text = "admin1", "secret"
 	case "login-settled":

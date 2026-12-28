@@ -190,6 +190,9 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 	defer graphics.drain()
 	cursors := a.LoadCursors(win)
 	defer cursors.Close()
+	if shot == "" && autoUser == "" {
+		a.ShowSplash()
+	}
 	queue := win.InstallInput()
 	queue.SetSwapMouse(a.MouseButtonsSwapped())
 	var gpu string

@@ -56,6 +56,7 @@ const (
 )
 
 type App struct {
+	splash                              splashView
 	gl                                  glState // OpenGL 3.3 compatibility renderer
 	teleportDeparture                   teleportDeparture
 	teleportArrivalEcho                 proto.MapPosition
@@ -795,6 +796,9 @@ func (a *App) Update(in *platform.Input, w, h int, dt float64) {
 	input.ButtonClicked = a.playUI
 	input.CloseClicked = a.closeClicked
 	in = &input
+	if a.updateSplash(in, dt) {
+		input = platform.Input{WindowClosed: input.WindowClosed, ButtonClicked: input.ButtonClicked, CloseClicked: input.CloseClicked}
+	}
 	started := time.Now()
 	defer func() { a.performance.updateCPU = time.Since(started) }()
 	a.frameDT = dt
@@ -1061,6 +1065,7 @@ func (a *App) drawInterface(w, h int) {
 	if !a.cfg.ParityCapture {
 		a.drawPerformance(w)
 	}
+	a.drawSplash(w, h)
 	a.sprites.End()
 }
 

@@ -906,3 +906,9 @@ and use both windows without Npc/GuildHouse.SData. Use matching GX client
 and World builds. The warehouse in the guild house keeps its own rules.
 
 The Item Mall has the original **History** button next to the gift box. It swaps the product list for the account's last 50 purchases, gifts and AP card credits: one line each, newest first, with the product's icon, its name, the date, the points used and the balance left. The list scrolls with the wheel and the same slider as the products; picking a category tab returns to them.
+
+## Opening picture
+
+Before the login the client shows `data/interface/splash.png` on black with a
+licence line (SysMsg 12627): it fades in, holds and fades to the login screen.
+A click or a key skips it. Data without the image goes straight to the login.
