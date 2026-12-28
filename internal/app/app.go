@@ -57,6 +57,7 @@ const (
 
 type App struct {
 	splash                              splashView
+	splashFont                          *ui.Font
 	gl                                  glState // OpenGL 3.3 compatibility renderer
 	teleportDeparture                   teleportDeparture
 	teleportArrivalEcho                 proto.MapPosition
@@ -408,6 +409,10 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		return nil, err
 	}
 	if a.tooltipHeadingFont, err = fonts.LoadEmphasisWithUpload(14, a.uploadInterfaceTexture); err != nil {
+		return nil, err
+	}
+
+	if a.splashFont, err = fonts.LoadWithUpload(22, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
 

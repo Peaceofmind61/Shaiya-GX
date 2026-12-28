@@ -569,3 +569,4 @@
 12625		"The graphics API will change after you restart the game."
 12626		"You have the tester role: /set level, money, kill; /getitem, /cmove, /cure, /turbo, /iclear, /weather, /day, /camlimit and map click travel."
 12627		"This project is powered by Shaiya GX, a free and open source software under the BSD-3 license"
+12628		"Join our Discord: discord.gg/RnMrMPdBbY"

@@ -910,5 +910,7 @@ The Item Mall has the original **History** button next to the gift box. It swaps
 ## Opening picture
 
 Before the login the client shows `data/interface/splash.png` on black with a
-licence line (SysMsg 12627): it fades in, holds and fades to the login screen.
-A click or a key skips it. Data without the image goes straight to the login.
+licence line (SysMsg 12627) and the Discord invitation (SysMsg 12628) for four
+seconds, then fades to the login screen. Clicking the invitation opens it in the
+browser; resting the pointer on it holds the picture. Any other click or a key
+skips it. Data without the image goes straight to the login.
