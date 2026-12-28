@@ -13,21 +13,27 @@ Shaiya GX Portable/
   Client/
     Shaiya GX                        Linux
     Shaiya GX.exe                    Windows
+    Shaiya GX.app                    macOS
     data/                            shared by every client
   Server/
-    build/                           Linux and Windows
+    build/                           Linux and Windows; macos/ for macOS
     data/
-    Start GX Server.sh / .bat
+    Start GX Server.sh / .bat / .command
   GX Studio/
     Linux/
     Windows/
+    macOS/
   Start GX Studio.sh / .bat
 ```
 
 Start the server with `Server/Start GX Server.bat` on Windows or
-`Server/Start GX Server.sh` on Linux,
+`Server/Start GX Server.sh` on Linux or `Server/Start GX Server.command` on macOS,
 then enter `start` in the console. Open the client for your system in `Client/`.
 Keep `Client/data/` beside the clients.
+
+On macOS, first remove the quarantine mark as described in the
+[macOS notes](building-and-testing.md#macos). Open `GX Studio/macOS/GX Studio.app`
+for Studio.
 
 **Latest binary update: [GitHub Releases](https://github.com/Spelunkern/Shaiya-GX/releases/latest).**
 The Drive portable includes [GX Studio](https://github.com/Spelunkern/GX-Studio/releases) in `GX Studio/`.
@@ -38,7 +44,7 @@ dungeon geometry catalogs. Player collision and floor detection run in the
 client. Server packages still include the distributable SVMAP files, the
 development seed and the offline mount-definition migration tool.
 
-The [GitHub combined binary portable](https://github.com/Spelunkern/Shaiya-GX/releases/latest/download/gx-portable-linux-windows.zip)
+The [GitHub combined binary portable](https://github.com/Spelunkern/Shaiya-GX/releases/latest/download/gx-portable-all-platforms.zip)
 has the same `Client/` and `Server/` layout, with fonts, server maps and the development seed.
 The client renders with Vulkan 1.3 and falls back to an OpenGL 3.3 compatibility
 mode, with the GX Effects, when Vulkan cannot start. `RENDERER=AUTO`, `VULKAN` or

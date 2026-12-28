@@ -34,18 +34,26 @@ archives are published. See [FreeBSD operations](server-operations.md#freebsd-se
 for deployment and the optional service. FreeBSD 15.2 amd64 has been tested;
 other BSD systems and architectures are not covered by this support claim.
 
-## macOS (from source)
+## macOS
 
-macOS builds are an option for building from source, like FreeBSD: no macOS
-archives are published and releases are not tested there.
+Releases include universal (Apple silicon and Intel) macOS builds of the client
+and GX Server, for macOS 13 or later. They are built on a GitHub runner with
+`.github/workflows/macos.yml`.
 
-On a Mac with the Xcode Command Line Tools and Go 1.27.5, build the client with
-`./tools/build-macos.sh` and GX Server with `./server/tools/build.sh`.
+To build on a Mac with the Xcode Command Line Tools and Go 1.27.5, run
+`./tools/build-macos.sh` for the client and `./server/tools/build.sh` for GX
+Server.
 
-The client is one universal `Shaiya GX.app` (Apple silicon and Intel, macOS 11
-or later), ad-hoc signed. macOS has no Vulkan driver, so it always runs
+The client is one `Shaiya GX.app`. macOS has no Vulkan driver, so it always runs
 OpenGL 3.3, and the Vulkan-only tools (`-vk-check`, the Studio map preview) are
 not available. Put the `data` folder beside the app, not inside it.
+
+The apps and programs are ad-hoc signed and not notarized, so macOS blocks a
+downloaded copy. After extracting, remove the quarantine mark from the folder:
+
+```sh
+xattr -dr com.apple.quarantine "/path/to/the/extracted/folder"
+```
 
 ## Windows (native)
 

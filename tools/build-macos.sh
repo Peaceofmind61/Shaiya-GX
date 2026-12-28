@@ -24,8 +24,8 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/slices" "$stage/Shaiya GX.app/Contents/MacOS" "$stage/Shaiya GX.app/Contents/Resources"
 
 build_slice() { # goarch clang-arch
-  CGO_ENABLED=1 GOOS=darwin GOARCH="$1" SDKROOT="$sdk" MACOSX_DEPLOYMENT_TARGET=11.0 \
-    CC="$cc -arch $2" CGO_CFLAGS="-mmacosx-version-min=11.0" CGO_LDFLAGS="-mmacosx-version-min=11.0" \
+  CGO_ENABLED=1 GOOS=darwin GOARCH="$1" SDKROOT="$sdk" MACOSX_DEPLOYMENT_TARGET=13.0 \
+    CC="$cc -arch $2" CGO_CFLAGS="-mmacosx-version-min=13.0" CGO_LDFLAGS="-mmacosx-version-min=13.0" \
     go build -trimpath -o "$stage/slices/$1" ./cmd/shaiya
 }
 build_slice arm64 arm64
@@ -56,7 +56,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Shaiya GX</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>GX</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 </dict>
