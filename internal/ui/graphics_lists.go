@@ -11,17 +11,14 @@ import (
 // above the frame cap to their right. Keep in sync with
 // .local/tools/project/patch_option_graphic.py.
 const (
-	graphicsShift                  = 92 // everything below the Display panel
-	sliderY0, sliderPitch          = 184 + graphicsShift, 40
-	etcRowY0                       = 456
-	systemLineY, systemLineStep    = 146, 14 // the system lines, below Graphics API
+	graphicsShift                  = 48 // everything below the Display panel
 	resolutionY                    = 79
 	displayBoxX, displayPopupX     = 80, 78 // the four Display options sit 10 px right of the native layout
 	displayButtonX, displayButtonY = 145, resolutionY - 6
 	displayPopupY                  = resolutionY + 16
 	vsyncX, vsyncY                 = 178, 77
 	fpsCapY                        = 100
-	screenRowY, displayErrorY      = 100, 202
+	screenRowY, displayErrorY      = 100, 146
 	// Graphics API: a centred row of the Display panel, below Screen.
 	apiRowY             = 128
 	apiBoxX, apiButtonX = 152, 217

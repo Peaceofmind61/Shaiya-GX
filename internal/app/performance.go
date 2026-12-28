@@ -99,6 +99,12 @@ func (a *App) drawPerformance(w int) {
 		{fmt.Sprint(p.calls), performanceCallsColor(p.calls)},
 	}
 	width := 0
+	// The ping keeps the width of its widest usual reading, so the line does
+	// not shift as the value changes.
+	if ping, color := a.pingReading(); ping != "" {
+		spans = append(spans, performanceSpan{" | ", performanceNeutral}, performanceSpan{ping, color})
+		width += max(a.font.Width(pingSlot)-a.font.Width(ping), 0)
+	}
 	for _, span := range spans {
 		width += a.font.Width(span.text)
 	}
@@ -107,7 +113,7 @@ func (a *App) drawPerformance(w int) {
 		a.font.DrawOutlined(a.sprites, span.text, x, 3, span.color)
 		x += a.font.Width(span.text)
 	}
-	a.drawPing(w, 3+15)
+	a.drawSystemInfo(w, 3+15)
 }
 
 type performanceSpan struct {

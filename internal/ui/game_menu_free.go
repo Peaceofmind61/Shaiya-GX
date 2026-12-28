@@ -38,7 +38,7 @@ func (m *GameMenu) FreeAt(mx, my, w, h int) bool {
 			}
 		}
 		for i := 0; i < 4; i++ {
-			sy := sliderY0 + i*sliderPitch
+			sy := 184 + graphicsShift + i*50
 			if inside(27, sy-14, 284, sy+14) {
 				return false
 			}

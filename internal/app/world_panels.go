@@ -462,7 +462,6 @@ func (a *App) drawStacked(w, h int) {
 			a.drawGuild(w, h)
 		case personalOptions:
 			if a.menuOpen && a.gameMenu != nil {
-				a.fillSystemLines()
 				a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
 				a.menuDrawn = true
 			}
