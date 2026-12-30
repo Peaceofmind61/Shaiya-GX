@@ -39,6 +39,23 @@ func (a *App) confirmedAnimation(p []byte) {
 	if v == nil {
 		return
 	}
+	// The server's stand-up echo comes just before the damage that caused it.
+	// The hit itself is shown at its impact, so the seated character is stood
+	// up as the damage packet arrives, before the stand-up clip shows.
+	switch op {
+	case proto.MobAttackCharacter, proto.CharacterUserAutoAttack:
+		if r := a.state.LastAttack; r.HP > 0 || r.SP > 0 || r.MP > 0 {
+			a.playerActor(r.Target).StandAtOnce()
+		}
+	case proto.SkillUse, proto.SkillUserDrain:
+		if r := a.state.LastSkill; r.HP > 0 || r.SP > 0 || r.MP > 0 {
+			a.playerActor(r.Target).StandAtOnce()
+		}
+	case proto.MapNpcAttackPlayer:
+		if hit, err := proto.DecodeNpcAttack(p); err == nil && hit.HP > 0 {
+			a.playerActor(hit.Target).StandAtOnce()
+		}
+	}
 	switch op {
 	case proto.ChangeAppearance:
 		// 0x56b840: ch_maready02.wav (range 10) and effect type 209

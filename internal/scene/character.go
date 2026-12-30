@@ -962,6 +962,7 @@ func (c *Character) Revive() {
 // StandAtOnce ends a stand-up clip (ALT slot 11) and shows the standing pose
 // with no blend. A seated character that takes damage stands up at once in
 // the original; the server's stand-up echo arrives just before the damage.
+// A no-op on a nil character.
 func (c *Character) StandAtOnce() {
 	if c != nil && c.PlayingAction(11) {
 		c.ReleaseAction()
