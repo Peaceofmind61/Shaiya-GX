@@ -959,6 +959,16 @@ func (c *Character) Revive() {
 	}
 }
 
+// StandAtOnce ends a stand-up clip (ALT slot 11) and shows the standing pose
+// with no blend. A seated character that takes damage stands up at once in
+// the original; the server's stand-up echo arrives just before the damage.
+func (c *Character) StandAtOnce() {
+	if c != nil && c.PlayingAction(11) {
+		c.ReleaseAction()
+		c.snapNext, c.locomotionBlend, c.blendLeft = true, false, 0
+	}
+}
+
 // ReleaseActionExceptJump releases a pose that a late network result made
 // obsolete. The jump clip (ALT slot 8) always runs to its end.
 func (c *Character) ReleaseActionExceptJump() {
